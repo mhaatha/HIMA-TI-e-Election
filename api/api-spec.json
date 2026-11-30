@@ -11,7 +11,7 @@
         }
     ],
     "paths": {
-        "/api/auth/login": {
+        "/api/v1/auth/login": {
             "post": {
                 "description": "Login existing user",
                 "summary": "Login user",
@@ -163,7 +163,7 @@
                 }
             }
         },
-        "/api/auth/logout": {
+        "/api/v1/auth/logout": {
             "post": {
                 "description": "Logout current user",
                 "summary": "Logout user",
@@ -243,7 +243,7 @@
                 }
             }
         },
-        "/api/users": {
+        "/api/v1/users": {
             "post": {
                 "tags": [
                     "User API"
@@ -558,7 +558,7 @@
                 }
             }
         },
-        "/api/users/current": {
+        "/api/v1/users/current": {
             "get": {
                 "tags": [
                     "User API"
@@ -690,7 +690,7 @@
                 }
             }
         },
-        "/api/users/{userId}": {
+        "/api/v1/users/{userId}": {
             "parameters": [
                 {
                     "name": "userId",
@@ -1096,7 +1096,7 @@
                 }
             }
         },
-        "/api/users/bulk": {
+        "/api/v1/users/bulk": {
             "post": {
                 "tags": [
                     "User API"
@@ -1266,7 +1266,7 @@
                 }
             }
         },
-        "/api/users/generate-passwords": {
+        "/api/v1/users/generate-passwords": {
             "post": {
                 "tags": [
                     "User API"
@@ -1366,7 +1366,7 @@
                 }
             }
         },
-        "/api/upload/candidates/presigned-url": {
+        "/api/v1/upload/candidates/presigned-url": {
             "get": {
                 "tags": [
                     "Upload API"
@@ -1511,7 +1511,7 @@
                 }
             }
         },
-        "/api/download/logs/vote": {
+        "/api/v1/download/logs/vote": {
             "get": {
                 "tags": [
                     "Download API"
@@ -1656,7 +1656,7 @@
                 }
             }
         },
-        "/api/candidates": {
+        "/api/v1/candidates": {
             "post": {
                 "tags": [
                     "Candidate API"
@@ -2125,7 +2125,7 @@
                 }
             }
         },
-        "/api/candidates/{candidateId}": {
+        "/api/v1/candidates/{candidateId}": {
             "parameters": [
                 {
                     "name": "candidateId",
@@ -2737,7 +2737,7 @@
                 }
             }
         },
-        "/api/votes": {
+        "/api/v1/votes": {
             "post": {
                 "tags": [
                     "Vote API"
@@ -2885,7 +2885,7 @@
                 }
             }
         },
-        "/api/votes/{candidateId}": {
+        "/api/v1/votes/{candidateId}": {
             "parameters": [
                 {
                     "name": "candidateId",
@@ -3027,7 +3027,7 @@
                 }
             }
         },
-        "/api/user/vote-status": {
+        "/api/v1/user/vote-status": {
             "get": {
                 "tags": [
                     "Vote API"
