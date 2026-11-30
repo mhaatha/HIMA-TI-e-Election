@@ -1,0 +1,37 @@
+services:
+  # ---------------------------------------------------------------------------
+  # PostgreSQL Database Service
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:17.11-alpine3.24
+    container_name: e_election_postgres_dev
+    restart: unless-stopped # Kontainer otomatis restart kecuali dihentikan manual
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432" # Membuka port lokal agar bisa diakses dari aplikasi host (Go/DBeaver)
+    volumes:
+      - pgdata:/var/lib/postgresql/data # Named volume agar data tetap aman saat kontainer dimatikan
+    networks:
+      - e-election-network
+    # Health check untuk memastikan database benar-benar siap menerima koneksi
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+# -----------------------------------------------------------------------------
+# Networks Configuration
+# -----------------------------------------------------------------------------
+networks:
+  e-election-network:
+    driver: bridge # Jaringan terisolasi agar kontainer bisa saling berkomunikasi via nama service
+
+# -----------------------------------------------------------------------------
+# Volumes Configuration
+# -----------------------------------------------------------------------------
+volumes:
+  pgdata:
