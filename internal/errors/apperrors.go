@@ -1,4 +1,4 @@
-package errors
+package apperrors
 
 import (
 	"errors"
@@ -6,10 +6,12 @@ import (
 	"strings"
 
 	"github.com/go-playground/validator/v10"
-	"github.com/mhaatha/HIMA-TI-e-Election/internal/config"
 )
 
 var (
+	ErrEnvRequired           = errors.New("required configuration value")
+	ErrInvalidDataType       = errors.New("invalid data type")
+	ErrOutOfRangePort        = errors.New("port out of range")
 	ErrForeignKeyViolation   = errors.New("foreign key violation")
 	ErrUniqueFieldViolation  = errors.New("unique field violation")
 	ErrEnumValidation        = errors.New("enum validation error")
@@ -55,13 +57,13 @@ func NewAppError(code int, message, details string, err error) *AppError {
 	}
 }
 
-// LogError logs the error with the given message.
-// If the error is nil, this function does nothing.
-func LogError(err error, message string) {
-	if err != nil {
-		config.Log.WithError(err).Error(message)
-	}
-}
+// // LogError logs the error with the given message.
+// // If the error is nil, this function does nothing.
+// func LogError(err error, message string) {
+// 	if err != nil {
+// 		config.Log.WithError(err).Error(message)
+// 	}
+// }
 
 // formatValidationDetails generates a detailed error message string from
 // a slice of ValidationErrors. Each error in the slice is formatted to
