@@ -12,6 +12,7 @@ var (
 	ErrEnvRequired           = errors.New("required configuration value")
 	ErrInvalidDataType       = errors.New("invalid data type")
 	ErrOutOfRangePort        = errors.New("port out of range")
+	ErrInvalidLogLevel       = errors.New("invalid log level")
 	ErrForeignKeyViolation   = errors.New("foreign key violation")
 	ErrUniqueFieldViolation  = errors.New("unique field violation")
 	ErrEnumValidation        = errors.New("enum validation error")
