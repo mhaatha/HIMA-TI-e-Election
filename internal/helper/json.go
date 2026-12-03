@@ -3,9 +3,9 @@ package helper
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 
-	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/web"
 )
 
@@ -14,7 +14,7 @@ func ReadFromRequestBody(r *http.Request, result interface{}) error {
 	decoder := json.NewDecoder(r.Body)
 	err := decoder.Decode(result)
 	if err != nil {
-		appError.LogError(err, "error when reading request body")
+		slog.Error("error when reading request body", "error", err)
 		return err
 	}
 
@@ -27,7 +27,7 @@ func WriteToResponseBody(w http.ResponseWriter, response interface{}) {
 
 	encoder := json.NewEncoder(w)
 	if err := encoder.Encode(response); err != nil {
-		appError.LogError(err, "error when writing response body")
+		slog.Error("error when writing response body", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}
 }

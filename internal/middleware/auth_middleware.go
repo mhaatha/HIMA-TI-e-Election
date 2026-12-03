@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/julienschmidt/httprouter"
@@ -23,7 +24,7 @@ func UserMiddleware(next httprouter.Handle, authService service.AuthService) htt
 
 		// Check if cookie exists
 		if err != nil || cookie.Value == "" {
-			appError.LogError(err, "cookie not found")
+			slog.Error("cookie not found", "error", err)
 
 			w.WriteHeader(http.StatusUnauthorized)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -41,8 +42,7 @@ func UserMiddleware(next httprouter.Handle, authService service.AuthService) htt
 			var customError *appError.AppError
 
 			if errors.As(err, &customError) {
-				appError.LogError(err, "invalid session")
-
+				slog.Error("invalid session", "error", err)
 				w.WriteHeader(customError.StatusCode)
 				helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
 					"error": {
@@ -52,8 +52,7 @@ func UserMiddleware(next httprouter.Handle, authService service.AuthService) htt
 				})
 				return
 			} else {
-				appError.LogError(err, "unexpected error")
-
+				slog.Error("unexpected error", "error", err)
 				w.WriteHeader(http.StatusInternalServerError)
 				helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
 					"error": {
@@ -78,7 +77,7 @@ func AdminMiddleware(next httprouter.Handle, authService service.AuthService) ht
 
 		// Check if cookie exists
 		if err != nil || cookie.Value == "" {
-			appError.LogError(err, "cookie not found")
+			slog.Error("cookie not found", "error", err)
 
 			w.WriteHeader(http.StatusUnauthorized)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -96,8 +95,7 @@ func AdminMiddleware(next httprouter.Handle, authService service.AuthService) ht
 			var customError *appError.AppError
 
 			if errors.As(err, &customError) {
-				appError.LogError(err, "invalid session")
-
+				slog.Error("invalid session", "error", err)
 				w.WriteHeader(customError.StatusCode)
 				helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
 					"error": {
@@ -107,8 +105,7 @@ func AdminMiddleware(next httprouter.Handle, authService service.AuthService) ht
 				})
 				return
 			} else {
-				appError.LogError(err, "unexpected error")
-
+				slog.Error("unexpected error", "error", err)
 				w.WriteHeader(http.StatusInternalServerError)
 				helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
 					"error": {

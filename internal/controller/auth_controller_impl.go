@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/julienschmidt/httprouter"
@@ -50,7 +51,7 @@ func (controller *AuthControllerImpl) Login(w http.ResponseWriter, r *http.Reque
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "login failed")
+			slog.Error("login failed", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -61,7 +62,7 @@ func (controller *AuthControllerImpl) Login(w http.ResponseWriter, r *http.Reque
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -97,7 +98,7 @@ func (controller *AuthControllerImpl) Logout(w http.ResponseWriter, r *http.Requ
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {
-		appError.LogError(nil, "invalid session data")
+		slog.Error("invalid session data", "error", nil)
 
 		w.WriteHeader(http.StatusUnauthorized)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -115,7 +116,7 @@ func (controller *AuthControllerImpl) Logout(w http.ResponseWriter, r *http.Requ
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(customError, "logout failed")
+			slog.Error("logout failed", "error", customError)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -126,7 +127,7 @@ func (controller *AuthControllerImpl) Logout(w http.ResponseWriter, r *http.Requ
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{

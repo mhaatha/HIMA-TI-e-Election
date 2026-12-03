@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -42,7 +43,7 @@ func (controller *UserControllerImpl) Create(w http.ResponseWriter, r *http.Requ
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to create user")
+			slog.Error("failed to create user", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -53,7 +54,7 @@ func (controller *UserControllerImpl) Create(w http.ResponseWriter, r *http.Requ
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -78,7 +79,7 @@ func (controller *UserControllerImpl) UpdateCurrent(w http.ResponseWriter, r *ht
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {
-		appError.LogError(nil, "invalid session data")
+		slog.Error("invalid session data", "error", nil)
 
 		w.WriteHeader(http.StatusUnauthorized)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -104,7 +105,7 @@ func (controller *UserControllerImpl) UpdateCurrent(w http.ResponseWriter, r *ht
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to update user")
+			slog.Error("failed to update user", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -115,7 +116,7 @@ func (controller *UserControllerImpl) UpdateCurrent(w http.ResponseWriter, r *ht
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -140,7 +141,7 @@ func (controller *UserControllerImpl) GetCurrent(w http.ResponseWriter, r *http.
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {
-		appError.LogError(nil, "invalid session data")
+		slog.Error("invalid session data", "error", nil)
 
 		w.WriteHeader(http.StatusUnauthorized)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -158,7 +159,7 @@ func (controller *UserControllerImpl) GetCurrent(w http.ResponseWriter, r *http.
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to get current user")
+			slog.Error("failed to get current user", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -169,7 +170,7 @@ func (controller *UserControllerImpl) GetCurrent(w http.ResponseWriter, r *http.
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -197,7 +198,7 @@ func (controller *UserControllerImpl) GetAll(w http.ResponseWriter, r *http.Requ
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to get all users")
+			slog.Error("failed to get all users", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -208,7 +209,7 @@ func (controller *UserControllerImpl) GetAll(w http.ResponseWriter, r *http.Requ
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -236,7 +237,7 @@ func (controller *UserControllerImpl) UpdateById(w http.ResponseWriter, r *http.
 	// Convert query params to int
 	userIdInt, err := strconv.Atoi(userId)
 	if err != nil {
-		appError.LogError(err, "failed to convert id to int")
+		slog.Error("failed to convert id to int", "error", err)
 
 		w.WriteHeader(http.StatusNotFound)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -262,7 +263,7 @@ func (controller *UserControllerImpl) UpdateById(w http.ResponseWriter, r *http.
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to update user by id")
+			slog.Error("failed to update user by id", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -273,7 +274,7 @@ func (controller *UserControllerImpl) UpdateById(w http.ResponseWriter, r *http.
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -301,7 +302,7 @@ func (controller *UserControllerImpl) DeleteById(w http.ResponseWriter, r *http.
 	// Convert query params to int
 	userIdInt, err := strconv.Atoi(userId)
 	if err != nil {
-		appError.LogError(err, "failed to convert id to int")
+		slog.Error("failed to convert id to int", "error", err)
 
 		w.WriteHeader(http.StatusNotFound)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -319,7 +320,7 @@ func (controller *UserControllerImpl) DeleteById(w http.ResponseWriter, r *http.
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to delete user by id")
+			slog.Error("failed to delete user by id", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -330,7 +331,7 @@ func (controller *UserControllerImpl) DeleteById(w http.ResponseWriter, r *http.
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -367,7 +368,7 @@ func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.
 	// Parse multipart form (max size 10MB)
 	err := r.ParseMultipartForm(10 << 20)
 	if err != nil {
-		appError.LogError(err, "failed to parse multipart form")
+		slog.Error("failed to parse multipart form", "error", err)
 
 		w.WriteHeader(http.StatusInternalServerError)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -382,7 +383,7 @@ func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.
 	// Get the file with the field name "file"
 	file, _, err := r.FormFile("file")
 	if err != nil {
-		appError.LogError(err, "file not found")
+		slog.Error("file not found", "error", err)
 
 		w.WriteHeader(http.StatusNotFound)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -404,7 +405,7 @@ func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.
 
 	firstRow, err := reader.Read()
 	if err != nil {
-		appError.LogError(err, "file is not valid CSV format")
+		slog.Error("file is not valid CSV format", "error", err)
 
 		w.WriteHeader(http.StatusBadRequest)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -443,7 +444,7 @@ func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.
 			break
 		}
 		if err != nil {
-			appError.LogError(err, "failed to read file")
+			slog.Error("failed to read file", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -482,7 +483,7 @@ func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to create user")
+			slog.Error("failed to create user", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -493,7 +494,7 @@ func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -521,7 +522,7 @@ func (controller *UserControllerImpl) GeneratePassword(w http.ResponseWriter, r 
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to generate password and send to whatsapp")
+			slog.Error("failed to generate password and send to whatsapp", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -532,7 +533,7 @@ func (controller *UserControllerImpl) GeneratePassword(w http.ResponseWriter, r 
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{

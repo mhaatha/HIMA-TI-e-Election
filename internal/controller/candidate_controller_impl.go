@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -38,7 +39,7 @@ func (controller *CandidateControllerImpl) Create(w http.ResponseWriter, r *http
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to create candidate")
+			slog.Error("failed to create candidate", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -49,7 +50,7 @@ func (controller *CandidateControllerImpl) Create(w http.ResponseWriter, r *http
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -80,7 +81,7 @@ func (controller *CandidateControllerImpl) GetCandidates(w http.ResponseWriter, 
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to get candidates")
+			slog.Error("failed to get candidates", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -91,7 +92,7 @@ func (controller *CandidateControllerImpl) GetCandidates(w http.ResponseWriter, 
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -119,7 +120,7 @@ func (controller *CandidateControllerImpl) GetCandidateById(w http.ResponseWrite
 	// Convert query params to int
 	candidateIdInt, err := strconv.Atoi(candidateId)
 	if err != nil {
-		appError.LogError(err, "failed to convert id to int")
+		slog.Error("failed to convert id to int", "error", err)
 
 		w.WriteHeader(http.StatusNotFound)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -137,7 +138,7 @@ func (controller *CandidateControllerImpl) GetCandidateById(w http.ResponseWrite
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to get candidate")
+			slog.Error("failed to get candidate", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -148,7 +149,7 @@ func (controller *CandidateControllerImpl) GetCandidateById(w http.ResponseWrite
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -176,7 +177,7 @@ func (controller *CandidateControllerImpl) UpdateCandidateById(w http.ResponseWr
 	// Convert query params to int
 	candidateIdInt, err := strconv.Atoi(candidateId)
 	if err != nil {
-		appError.LogError(err, "failed to convert id to int")
+		slog.Error("failed to convert id to int", "error", err)
 
 		w.WriteHeader(http.StatusNotFound)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -202,7 +203,7 @@ func (controller *CandidateControllerImpl) UpdateCandidateById(w http.ResponseWr
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to update candidate")
+			slog.Error("failed to update candidate", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -213,7 +214,7 @@ func (controller *CandidateControllerImpl) UpdateCandidateById(w http.ResponseWr
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -241,7 +242,7 @@ func (controller *CandidateControllerImpl) DeleteCandidateById(w http.ResponseWr
 	// Convert query params to int
 	candidateIdInt, err := strconv.Atoi(candidateId)
 	if err != nil {
-		appError.LogError(err, "failed to convert id to int")
+		slog.Error("failed to convert id to int", "error", err)
 
 		w.WriteHeader(http.StatusNotFound)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -259,7 +260,7 @@ func (controller *CandidateControllerImpl) DeleteCandidateById(w http.ResponseWr
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to delete candidate")
+			slog.Error("failed to delete candidate", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -270,7 +271,7 @@ func (controller *CandidateControllerImpl) DeleteCandidateById(w http.ResponseWr
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{

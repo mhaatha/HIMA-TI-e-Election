@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-playground/validator/v10"
@@ -769,7 +770,7 @@ func (service *UserServiceImpl) GeneratePassword(ctx context.Context) error {
 	}
 
 	if len(users) == 0 {
-		envConfig.Log.Info("No users with null password, skipping password generation")
+		slog.Info("No users with null password, skipping password generation")
 		return appError.NewAppError(
 			http.StatusOK,
 			"No users with null password",

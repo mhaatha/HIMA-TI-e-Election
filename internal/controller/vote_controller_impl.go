@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"sync"
@@ -13,7 +14,6 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/julienschmidt/httprouter"
-	"github.com/mhaatha/HIMA-TI-e-Election/internal/config"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/middleware"
@@ -88,7 +88,7 @@ func (controller *VoteControllerImpl) Save(w http.ResponseWriter, r *http.Reques
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {
-		appError.LogError(nil, "invalid session data")
+		slog.Error("invalid session data", "error", nil)
 
 		w.WriteHeader(http.StatusUnauthorized)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -114,7 +114,7 @@ func (controller *VoteControllerImpl) Save(w http.ResponseWriter, r *http.Reques
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to save vote record")
+			slog.Error("failed to save vote record", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -125,7 +125,7 @@ func (controller *VoteControllerImpl) Save(w http.ResponseWriter, r *http.Reques
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -169,7 +169,7 @@ func (controller *VoteControllerImpl) GetTotalVotesByCandidateId(w http.Response
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to get total votes")
+			slog.Error("failed to get total votes", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -180,7 +180,7 @@ func (controller *VoteControllerImpl) GetTotalVotesByCandidateId(w http.Response
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -204,7 +204,7 @@ func (controller *VoteControllerImpl) GetTotalVotesByCandidateId(w http.Response
 func (controller *VoteControllerImpl) VotesLiveResult(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		appError.LogError(err, "failed to upgrade connection")
+		slog.Error("failed to upgrade connection", "error", err)
 		return
 	}
 
@@ -215,7 +215,7 @@ func (controller *VoteControllerImpl) ListenToDB(ctx context.Context) {
 	for {
 		conn, err := controller.DB.Conn(ctx)
 		if err != nil {
-			config.Log.Error("failed to acquire connection from pool:", err)
+			slog.Error("failed to acquire connection from pool", "error", err)
 			time.Sleep(5 * time.Second) // Retry delay
 			continue
 		}
@@ -228,7 +228,7 @@ func (controller *VoteControllerImpl) ListenToDB(ctx context.Context) {
 
 			pgxConn := stdlibConn.Conn()
 
-			config.Log.Info("Starting LISTEN on votes_channel...")
+			slog.Info("Starting LISTEN on votes_channel...")
 
 			_, err := pgxConn.Exec(ctx, "LISTEN votes_channel")
 			if err != nil {
@@ -253,7 +253,7 @@ func (controller *VoteControllerImpl) ListenToDB(ctx context.Context) {
 		})
 
 		if err != nil {
-			config.Log.Errorf("listener disconnected: %v. reconnecting...", err)
+			slog.Error("listener disconnected", "error", err)
 		}
 
 		conn.Close()
@@ -271,7 +271,7 @@ func (controller *VoteControllerImpl) CheckIfUserHasVoted(w http.ResponseWriter,
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {
-		appError.LogError(nil, "invalid session data")
+		slog.Error("invalid session data", "error", nil)
 
 		w.WriteHeader(http.StatusUnauthorized)
 		helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -289,7 +289,7 @@ func (controller *VoteControllerImpl) CheckIfUserHasVoted(w http.ResponseWriter,
 		var customError *appError.AppError
 
 		if errors.As(err, &customError) {
-			appError.LogError(err, "failed to check if user has voted")
+			slog.Error("failed to check if user has voted", "error", err)
 
 			w.WriteHeader(customError.StatusCode)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -300,7 +300,7 @@ func (controller *VoteControllerImpl) CheckIfUserHasVoted(w http.ResponseWriter,
 			})
 			return
 		} else {
-			appError.LogError(err, "unexpected error")
+			slog.Error("unexpected error", "error", err)
 
 			w.WriteHeader(http.StatusInternalServerError)
 			helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -325,11 +325,11 @@ func (controller *VoteControllerImpl) StreamVoteEvents(ctx context.Context, wsCo
 	clientChan := make(chan string, 10)
 
 	controller.AddClient(clientChan)
-	config.Log.Info("new WebSocket client subscribed to vote events")
+	slog.Info("new WebSocket client subscribed to vote events")
 
 	defer func() {
 		controller.RemoveClient(clientChan)
-		config.Log.Info("webSocket client unsubscribed")
+		slog.Info("webSocket client unsubscribed")
 
 		wsConn.Close()
 	}()
@@ -345,7 +345,7 @@ func (controller *VoteControllerImpl) StreamVoteEvents(ctx context.Context, wsCo
 			}
 
 			if err := wsConn.WriteMessage(websocket.TextMessage, []byte(payload)); err != nil {
-				appError.LogError(err, "failed to write to websocket")
+				slog.Error("failed to write to websocket", "error", err)
 				return
 			}
 		}

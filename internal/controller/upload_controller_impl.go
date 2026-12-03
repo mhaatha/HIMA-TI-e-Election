@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/julienschmidt/httprouter"
@@ -31,7 +32,7 @@ func (controller *UploadControllerImpl) GetPresignedUrl(w http.ResponseWriter, r
 			var customError *appError.AppError
 
 			if errors.As(err, &customError) {
-				appError.LogError(err, "failed to get presigned URL")
+				slog.Error("failed to get presigned URL", "error", err)
 
 				w.WriteHeader(customError.StatusCode)
 				helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{
@@ -42,7 +43,7 @@ func (controller *UploadControllerImpl) GetPresignedUrl(w http.ResponseWriter, r
 				})
 				return
 			} else {
-				appError.LogError(err, "unexpected error")
+				slog.Error("unexpected error", "error", err)
 
 				w.WriteHeader(http.StatusInternalServerError)
 				helper.WriteToResponseBody(w, map[string]web.WebFailedResponse{

@@ -5,12 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5"
-	"github.com/mhaatha/HIMA-TI-e-Election/internal/config"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/domain"
@@ -168,7 +168,7 @@ func (service *VoteServiceImpl) SaveVoteRecord(ctx context.Context, request web.
 	}
 
 	// Write the log to the file
-	config.FileLog.Infof("%s with NIM %s from %s has voted", user.FullName, user.NIM, user.StudyProgram)
+	slog.Info("User has voted", "name", user.FullName, "nim", user.NIM, "program", user.StudyProgram)
 
 	// Commit transaction
 	if err = tx.Commit(); err != nil {

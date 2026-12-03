@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 
@@ -9,69 +11,64 @@ import (
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/config"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/controller"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/database"
-	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/middleware"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/repository"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/service"
 )
 
 func main() {
-	// Set TimeZone
-	os.Setenv("TZ", "Asia/Makassar")
+	// Config initialization
+	cfg, err := config.NewConfig()
+	if err != nil {
+		fmt.Errorf("error while loading config: %v", err)
+		os.Exit(1)
+	}
 
-	// Logger Init
-	config.InitLogger()
-	defer config.CloseLogger()
+	// Log initialization
+	config.LogInit(cfg, os.Stderr)
 
-	// Validator Init
+	// Validator init
 	config.ValidatorInit()
 
-	// Load Config
-	cfg, err := config.LoadConfig()
-	if err != nil {
-		appError.LogError(err, "failed to load config")
-		os.Exit(1)
-	}
-
 	// DB Init
-	db, err := database.ConnectDB(cfg)
+	dbPool, err := database.ConnectDB(cfg)
 	if err != nil {
-		appError.LogError(err, "failed to initialize database")
+		slog.Error("failed to initialize database", "error", err)
 		os.Exit(1)
 	}
-	defer db.Close()
+	defer dbPool.Close()
 
 	// User Routes
 	userRepository := repository.NewUserRepository()
 	votingAccessRepository := repository.NewVotingAccessRepository()
-	userService := service.NewUserService(userRepository, votingAccessRepository, cfg, db, config.Validate)
+	userService := service.NewUserService(userRepository, votingAccessRepository, cfg, dbPool, config.Validate)
 	userController := controller.NewUserController(userService)
 
 	// Auth Routes
 	authRepository := repository.NewAuthRepository()
-	authService := service.NewAuthService(authRepository, userService, db, config.Validate)
+	authService := service.NewAuthService(authRepository, userService, dbPool, config.Validate)
 	authController := controller.NewAuthController(authService)
 
 	// Upload Routes
 	uploadRepository := repository.NewUploadRepository()
-	uploadService := service.NewUploadService(uploadRepository, cfg, db, config.Validate)
+	uploadService := service.NewUploadService(uploadRepository, cfg, dbPool, config.Validate)
 	uploadController := controller.NewUploadController(uploadService)
 
 	// Download Routes
 	downloadRepository := repository.NewDownloadRepository()
-	downloadService := service.NewDownloadService(downloadRepository, cfg, db, config.Validate)
+	downloadService := service.NewDownloadService(downloadRepository, cfg, dbPool, config.Validate)
 	downloadController := controller.NewDownloadController(downloadService)
 
 	// Log Routes
 
 	// Vote Routes
 	voteRepository := repository.NewVoteRepository()
-	voteService := service.NewVoteService(voteRepository, votingAccessRepository, authRepository, userService, db, config.Validate)
-	voteController := controller.NewVoteController(voteService, db)
+	voteService := service.NewVoteService(voteRepository, votingAccessRepository, authRepository, userService, dbPool, config.Validate)
+	voteController := controller.NewVoteController(voteService, dbPool)
 
 	// Candidate Routes
 	candidateRepository := repository.NewCandidateRepository()
-	candidateService := service.NewCandidateService(candidateRepository, cfg, voteService, db, config.Validate)
+	candidateService := service.NewCandidateService(candidateRepository, cfg, voteService, dbPool, config.Validate)
 
 	// Inject candidateService to voteService to solve Circular Dependency
 	voteService.SetCandidateService(candidateService)
@@ -127,5 +124,5 @@ func main() {
 	}
 
 	err = server.ListenAndServe()
-	appError.LogError(err, "server failed to start")
+	slog.Error("server failed to start", "error", err)
 }
