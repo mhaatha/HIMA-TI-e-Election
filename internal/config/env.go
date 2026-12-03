@@ -15,8 +15,7 @@ type Config struct {
 	AppEnv     string
 	ServerPort int
 
-	LogLevel  string
-	LogFormat string
+	LogLevel string
 
 	PostgresDB       string
 	PostgresUser     string
@@ -49,6 +48,11 @@ func NewConfig() (*Config, error) {
 	serverPort, err := getEnvInt("SERVER_PORT", 8080)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get SERVER_PORT: %w", err)
+	}
+
+	logLevel, err := getEnvString("LOG_LEVEL", "")
+	if err != nil {
+		return nil, fmt.Errorf("failed to get LOG_LEVEL: %w", err)
 	}
 
 	postgresDB, err := getEnvString("POSTGRES_DB", "")
@@ -104,6 +108,7 @@ func NewConfig() (*Config, error) {
 	return &Config{
 		AppEnv:            appEnv,
 		ServerPort:        serverPort,
+		LogLevel:          logLevel,
 		PostgresDB:        postgresDB,
 		PostgresUser:      postgresUser,
 		PostgresPassword:  postgresPassword,
@@ -124,6 +129,15 @@ func getEnvString(key, fallback string) (string, error) {
 		if key == "POSTGRES_DB" || key == "POSTGRES_USER" || key == "POSTGRES_PASSWORD" || key == "S3_ACCESS_KEY_ID" || key == "S3_SECRET_ACCESS_KEY" || key == "S3_URL" {
 			if value == "" {
 				return "", fmt.Errorf("%w: '%v' can not be empty", apperrors.ErrEnvRequired, key)
+			}
+		}
+
+		if key == "LOG_LEVEL" {
+			switch value {
+			case "debug", "info", "warn", "error":
+				return value, nil
+			default:
+				return "", fmt.Errorf("%w: '%v' is not a valid log level", apperrors.ErrInvalidLogLevel, value)
 			}
 		}
 
