@@ -1,84 +1,65 @@
 package config
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
-	"time"
-
-	"github.com/sirupsen/logrus"
+	"io"
+	"log/slog"
+	"strings"
 )
 
-var (
-	Log     *logrus.Logger
-	FileLog *logrus.Logger
-	logFile *os.File
-)
-
-func InitLogger() {
-	// Log for console
-	Log = logrus.New()
-	Log.SetReportCaller(true)
-	Log.SetFormatter(&logrus.TextFormatter{
-		FullTimestamp: true,
-		CallerPrettyfier: func(f *runtime.Frame) (string, string) {
-			fileName := filepath.Base(f.File)
-			return "", fmt.Sprintf("%s:%d", fileName, f.Line)
-		},
-	})
-
-	Log.SetOutput(os.Stderr)
-
-	// Log for file
-	filePath, err := GetLogFilePath()
-	if err != nil {
-		Log.Errorf("failed to get log file path: %v", err)
-		return
-	}
-
-	FileLog = logrus.New()
-	logFile, err := os.OpenFile(filePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		Log.Errorf("failed to get log file path: %v", err)
-		return
-	}
-
-	FileLog.SetFormatter(&logrus.JSONFormatter{
-		TimestampFormat: "2006-01-02 15:04:05",
-	})
-	FileLog.SetOutput(logFile)
+// sensitiveKeys is a map of sensitive keys that should be redacted in logs
+// Will be updated to include more sensitive keys as needed
+// The keys are stored in lowercase for case-insensitive comparison
+var sensitiveKeys = map[string]bool{
+	"password":      true,
+	"token":         true,
+	"access_token":  true,
+	"refresh_token": true,
+	"authorization": true,
+	"secret":        true,
+	"api_key":       true,
+	"cookie":        true,
 }
 
-func CloseLogger() {
-	if logFile != nil {
-		logFile.Close()
+// redact is a function that redacts sensitive information from logs
+// It checks if the attribute key is in the sensitiveKeys map and replaces its value with "[REDACTED]"
+// This function is used as a ReplaceAttr function in slog.HandlerOptions
+func redact(groups []string, a slog.Attr) slog.Attr {
+	if sensitiveKeys[strings.ToLower(a.Key)] {
+		return slog.String(a.Key, "[REDACTED]")
 	}
+	return a
 }
 
-func GetLogFilePath() (string, error) {
-	exePath, err := os.Executable()
-	if err != nil {
-		return "", err
+// LogInit initializes the logger based on the provided configuration and output writer
+func LogInit(cfg *Config, w io.Writer) {
+	isProd := cfg.AppEnv == "production"
+
+	var lvl slog.Level
+
+	// Default log level based on APP_ENV
+	// LevelInfo for production, LevelDebug for development
+	lvl = slog.LevelInfo
+	if !isProd {
+		lvl = slog.LevelDebug
 	}
 
-	// The log file name must be followed by the current year
-	year := time.Now().Year()
-	logFileName := fmt.Sprintf("vote_%d.log", year)
-
-	exeDir := filepath.Dir(exePath)
-	logPath := filepath.Join(exeDir, "..", "..", "internal/log/", logFileName)
-	return logPath, nil
-}
-
-func GetLogFilePathByYear(year string) (string, error) {
-	exePath, err := os.Executable()
-	if err != nil {
-		return "", err
+	// Override log level if LOG_LEVEL is set in the environment
+	if cfg.LogLevel != "" {
+		lvl.UnmarshalText([]byte(cfg.LogLevel))
 	}
 
-	exeDir := filepath.Dir(exePath)
-	logPath := filepath.Join(exeDir, "..", "..", fmt.Sprintf("log/vote_%s.log", year))
+	opts := &slog.HandlerOptions{
+		Level:       lvl,
+		ReplaceAttr: redact,
+	}
 
-	return logPath, nil
+	// Set the log handler based on the environment
+	var h slog.Handler
+	if isProd {
+		h = slog.NewJSONHandler(w, opts)
+	} else {
+		h = slog.NewTextHandler(w, opts)
+	}
+
+	slog.SetDefault(slog.New(h))
 }
