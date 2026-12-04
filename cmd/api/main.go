@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
 
 	"github.com/julienschmidt/httprouter"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/config"
@@ -20,7 +24,7 @@ func main() {
 	// Config initialization
 	cfg, err := config.NewConfig()
 	if err != nil {
-		fmt.Errorf("error while loading config: %v", err)
+		slog.Error("error while loading config", "error", err)
 		os.Exit(1)
 	}
 
@@ -36,7 +40,6 @@ func main() {
 		slog.Error("failed to initialize database", "error", err)
 		os.Exit(1)
 	}
-	defer dbPool.Close()
 
 	// User Routes
 	userRepository := repository.NewUserRepository()
@@ -113,16 +116,42 @@ func main() {
 
 	go voteController.ListenToDB(context.Background())
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-
 	server := http.Server{
-		Addr:    ":" + port,
+		Addr:    ":" + strconv.Itoa(cfg.ServerPort),
 		Handler: middleware.CORSMiddleware(middleware.LoggingMiddleware(router)),
 	}
 
-	err = server.ListenAndServe()
-	slog.Error("server failed to start", "error", err)
+	// Server goroutine
+	serverErr := make(chan error, 1)
+	go func() {
+		slog.Info("starting server on :" + strconv.Itoa(cfg.ServerPort))
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErr <- err
+		}
+	}()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// Block until it receives SIGINT or SIGTERM
+	select {
+	case err := <-serverErr:
+		slog.Error("HTTP server error", "err", err)
+		os.Exit(1)
+	case <-ctx.Done():
+		slog.Info("signal received, begin graceful shutdown")
+	}
+
+	// Shutdown with timeout
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		slog.Error("incomplete shutdown", "err", err)
+		server.Close()
+	}
+
+	// Close services connection
+	dbPool.Close()
+	slog.Info("graceful shutdown success")
 }
