@@ -2,17 +2,15 @@ package controller
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"sync"
-	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/julienschmidt/httprouter"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
@@ -36,7 +34,7 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
-func NewVoteController(voteService service.VoteService, db *sql.DB) VoteController {
+func NewVoteController(voteService service.VoteService, db *pgxpool.Pool) VoteController {
 	return &VoteControllerImpl{
 		VoteService:  voteService,
 		DB:           db,
@@ -47,7 +45,7 @@ func NewVoteController(voteService service.VoteService, db *sql.DB) VoteControll
 
 type VoteControllerImpl struct {
 	VoteService service.VoteService
-	DB          *sql.DB
+	DB          *pgxpool.Pool
 
 	Clients      map[chan string]bool
 	ClientsMutex *sync.Mutex
@@ -212,59 +210,59 @@ func (controller *VoteControllerImpl) VotesLiveResult(w http.ResponseWriter, r *
 }
 
 func (controller *VoteControllerImpl) ListenToDB(ctx context.Context) {
-	for {
-		conn, err := controller.DB.Conn(ctx)
-		if err != nil {
-			slog.Error("failed to acquire connection from pool", "error", err)
-			time.Sleep(5 * time.Second) // Retry delay
-			continue
-		}
+	// for {
+	// 	conn, err := controller.DB.Conn(ctx)
+	// 	if err != nil {
+	// 		slog.Error("failed to acquire connection from pool", "error", err)
+	// 		time.Sleep(5 * time.Second) // Retry delay
+	// 		continue
+	// 	}
 
-		err = conn.Raw(func(driverConn any) error {
-			stdlibConn, ok := driverConn.(*stdlib.Conn)
-			if !ok {
-				return fmt.Errorf("connection is not a pgx connection")
-			}
+	// 	err = conn.Raw(func(driverConn any) error {
+	// 		stdlibConn, ok := driverConn.(*stdlib.Conn)
+	// 		if !ok {
+	// 			return fmt.Errorf("connection is not a pgx connection")
+	// 		}
 
-			pgxConn := stdlibConn.Conn()
+	// 		pgxConn := stdlibConn.Conn()
 
-			slog.Info("Starting LISTEN on votes_channel...")
+	// 		slog.Info("Starting LISTEN on votes_channel...")
 
-			_, err := pgxConn.Exec(ctx, "LISTEN votes_channel")
-			if err != nil {
-				return err
-			}
+	// 		_, err := pgxConn.Exec(ctx, "LISTEN votes_channel")
+	// 		if err != nil {
+	// 			return err
+	// 		}
 
-			// Loop Notification
-			for {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
+	// 		// Loop Notification
+	// 		for {
+	// 			if ctx.Err() != nil {
+	// 				return ctx.Err()
+	// 			}
 
-				// WaitForNotification (Blocking)
-				notification, err := pgxConn.WaitForNotification(ctx)
-				if err != nil {
-					return err
-				}
+	// 			// WaitForNotification (Blocking)
+	// 			notification, err := pgxConn.WaitForNotification(ctx)
+	// 			if err != nil {
+	// 				return err
+	// 			}
 
-				// Broadcast to Hub
-				controller.BroadcastToClients(notification.Payload)
-			}
-		})
+	// 			// Broadcast to Hub
+	// 			controller.BroadcastToClients(notification.Payload)
+	// 		}
+	// 	})
 
-		if err != nil {
-			slog.Error("listener disconnected", "error", err)
-		}
+	// 	if err != nil {
+	// 		slog.Error("listener disconnected", "error", err)
+	// 	}
 
-		conn.Close()
+	// 	conn.Close()
 
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(3 * time.Second):
-			continue
-		}
-	}
+	// 	select {
+	// 	case <-ctx.Done():
+	// 		return
+	// 	case <-time.After(3 * time.Second):
+	// 		continue
+	// 	}
+	// }
 }
 
 func (controller *VoteControllerImpl) CheckIfUserHasVoted(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
