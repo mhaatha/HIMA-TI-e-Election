@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/domain"
 )
 
@@ -20,14 +21,14 @@ func NewCandidateRepository() CandidateRepository {
 
 type CandidateRepositoryImpl struct{}
 
-func (repository *CandidateRepositoryImpl) Save(ctx context.Context, tx *sql.Tx, candidate domain.Candidate) (domain.Candidate, error) {
+func (repository *CandidateRepositoryImpl) Save(ctx context.Context, tx pgx.Tx, candidate domain.Candidate) (domain.Candidate, error) {
 	SQL := `
 	INSERT INTO candidates (number, president, vice, vision, mission, photo_key, president_study_program, vice_study_program, president_nim, vice_nim)
 	VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), $6, $7, $8, $9, $10)
 	RETURNING id, created_at, updated_at
 	`
 
-	err := tx.QueryRowContext(
+	err := tx.QueryRow(
 		ctx,
 		SQL,
 		candidate.Number,
@@ -52,13 +53,13 @@ func (repository *CandidateRepositoryImpl) Save(ctx context.Context, tx *sql.Tx,
 	return candidate, nil
 }
 
-func (repository *CandidateRepositoryImpl) GetAll(ctx context.Context, tx *sql.Tx) ([]domain.Candidate, error) {
+func (repository *CandidateRepositoryImpl) GetAll(ctx context.Context, tx pgx.Tx) ([]domain.Candidate, error) {
 	SQL := `
 		SELECT id, number, president, vice, vision, mission, photo_key, president_study_program, vice_study_program, president_nim, vice_nim, created_at, updated_at
 		FROM candidates
 	`
 
-	rows, err := tx.QueryContext(ctx, SQL)
+	rows, err := tx.Query(ctx, SQL)
 	if err != nil {
 		return []domain.Candidate{}, err
 	}
@@ -102,14 +103,14 @@ func (repository *CandidateRepositoryImpl) GetAll(ctx context.Context, tx *sql.T
 	return candidates, nil
 }
 
-func (repository *CandidateRepositoryImpl) GetByPeriod(ctx context.Context, tx *sql.Tx, period int) ([]domain.Candidate, error) {
+func (repository *CandidateRepositoryImpl) GetByPeriod(ctx context.Context, tx pgx.Tx, period int) ([]domain.Candidate, error) {
 	SQL := `
 	SELECT id, number, president, vice, vision, mission, photo_key, president_study_program, vice_study_program, president_nim, vice_nim, created_at, updated_at
 	FROM candidates
 	WHERE EXTRACT(YEAR FROM created_at) = $1
 	`
 
-	rows, err := tx.QueryContext(ctx, SQL, period)
+	rows, err := tx.Query(ctx, SQL, period)
 	if err != nil {
 		return []domain.Candidate{}, err
 	}
@@ -153,7 +154,7 @@ func (repository *CandidateRepositoryImpl) GetByPeriod(ctx context.Context, tx *
 	return candidates, nil
 }
 
-func (repository *CandidateRepositoryImpl) GetById(ctx context.Context, tx *sql.Tx, candidateId int) (domain.Candidate, error) {
+func (repository *CandidateRepositoryImpl) GetById(ctx context.Context, tx pgx.Tx, candidateId int) (domain.Candidate, error) {
 	SQL := `
 	SELECT id, number, president, vice, vision, mission, photo_key, president_study_program, vice_study_program, president_nim, vice_nim, created_at, updated_at
 	FROM candidates
@@ -161,7 +162,7 @@ func (repository *CandidateRepositoryImpl) GetById(ctx context.Context, tx *sql.
 	`
 
 	var candidate domain.Candidate
-	err := tx.QueryRowContext(ctx, SQL, candidateId).Scan(
+	err := tx.QueryRow(ctx, SQL, candidateId).Scan(
 		&candidate.Id,
 		&candidate.Number,
 		&candidate.President,
@@ -192,7 +193,7 @@ func (repository *CandidateRepositoryImpl) GetById(ctx context.Context, tx *sql.
 	return candidate, nil
 }
 
-func (repository *CandidateRepositoryImpl) UpdateById(ctx context.Context, tx *sql.Tx, candidateId int, candidate domain.Candidate) (domain.Candidate, error) {
+func (repository *CandidateRepositoryImpl) UpdateById(ctx context.Context, tx pgx.Tx, candidateId int, candidate domain.Candidate) (domain.Candidate, error) {
 	SQL := `
 	UPDATE candidates
 	SET number = $1, president = $2, vice = NULLIF($3, ''), vision = NULLIF($4, ''), mission = $5, photo_key = $6, president_study_program = $7, vice_study_program = $8, president_nim = $9, vice_nim = $10, updated_at = $11
@@ -201,7 +202,7 @@ func (repository *CandidateRepositoryImpl) UpdateById(ctx context.Context, tx *s
 
 	updatedAt := time.Now()
 
-	_, err := tx.ExecContext(
+	_, err := tx.Exec(
 		ctx,
 		SQL,
 		candidate.Number,
@@ -239,12 +240,12 @@ func (repository *CandidateRepositoryImpl) UpdateById(ctx context.Context, tx *s
 	}, nil
 }
 
-func (repository *CandidateRepositoryImpl) DeleteById(ctx context.Context, tx *sql.Tx, candidateId int) error {
+func (repository *CandidateRepositoryImpl) DeleteById(ctx context.Context, tx pgx.Tx, candidateId int) error {
 	SQL := `
 	DELETE FROM candidates
 	WHERE id = $1
 	`
 
-	_, err := tx.ExecContext(ctx, SQL, candidateId)
+	_, err := tx.Exec(ctx, SQL, candidateId)
 	return err
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/domain"
 )
@@ -24,7 +25,7 @@ func NewUserRepository() UserRepository {
 
 type UserRepositoryImpl struct{}
 
-func (repository *UserRepositoryImpl) Save(ctx context.Context, tx *sql.Tx, user domain.User) (domain.User, error) {
+func (repository *UserRepositoryImpl) Save(ctx context.Context, tx pgx.Tx, user domain.User) (domain.User, error) {
 	var SQL string
 
 	if user.Role != "" {
@@ -34,7 +35,7 @@ func (repository *UserRepositoryImpl) Save(ctx context.Context, tx *sql.Tx, user
 		RETURNING id, created_at, updated_at
 		`
 
-		err := tx.QueryRowContext(ctx, SQL, user.NIM, user.FullName, user.StudyProgram, user.Password, user.Role, user.PhoneNumber).Scan(
+		err := tx.QueryRow(ctx, SQL, user.NIM, user.FullName, user.StudyProgram, user.Password, user.Role, user.PhoneNumber).Scan(
 			&user.Id,
 			&user.CreatedAt,
 			&user.UpdatedAt,
@@ -49,7 +50,7 @@ func (repository *UserRepositoryImpl) Save(ctx context.Context, tx *sql.Tx, user
 		RETURNING id, role, created_at, updated_at
 		`
 
-		err := tx.QueryRowContext(ctx, SQL, user.NIM, user.FullName, user.StudyProgram, user.Password, user.PhoneNumber).Scan(
+		err := tx.QueryRow(ctx, SQL, user.NIM, user.FullName, user.StudyProgram, user.Password, user.PhoneNumber).Scan(
 			&user.Id,
 			&user.Role,
 			&user.CreatedAt,
@@ -63,7 +64,7 @@ func (repository *UserRepositoryImpl) Save(ctx context.Context, tx *sql.Tx, user
 	return user, nil
 }
 
-func (repository *UserRepositoryImpl) UpdatePartial(ctx context.Context, tx *sql.Tx, id int, updates map[string]interface{}) (domain.User, error) {
+func (repository *UserRepositoryImpl) UpdatePartial(ctx context.Context, tx pgx.Tx, id int, updates map[string]interface{}) (domain.User, error) {
 	if len(updates) == 0 {
 		return domain.User{}, fmt.Errorf("updates is empty")
 	}
@@ -78,7 +79,7 @@ func (repository *UserRepositoryImpl) UpdatePartial(ctx context.Context, tx *sql
 	`, setQuery, len(args))
 
 	var user domain.User
-	err := tx.QueryRowContext(ctx, SQL, args...).Scan(
+	err := tx.QueryRow(ctx, SQL, args...).Scan(
 		&user.Id,
 		&nim,
 		&user.FullName,
@@ -103,7 +104,7 @@ func (repository *UserRepositoryImpl) UpdatePartial(ctx context.Context, tx *sql
 	return user, nil
 }
 
-func (repository *UserRepositoryImpl) GetByNIM(ctx context.Context, tx *sql.Tx, nim string) (domain.User, error) {
+func (repository *UserRepositoryImpl) GetByNIM(ctx context.Context, tx pgx.Tx, nim string) (domain.User, error) {
 	SQL := `
 	SELECT id, nim, full_name, study_program, password, role, phone_number, created_at, updated_at
 	FROM users
@@ -111,7 +112,7 @@ func (repository *UserRepositoryImpl) GetByNIM(ctx context.Context, tx *sql.Tx, 
 	`
 
 	var user domain.User
-	err := tx.QueryRowContext(ctx, SQL, nim).Scan(
+	err := tx.QueryRow(ctx, SQL, nim).Scan(
 		&user.Id,
 		&user.NIM,
 		&user.FullName,
@@ -138,7 +139,7 @@ func (repository *UserRepositoryImpl) GetByNIM(ctx context.Context, tx *sql.Tx, 
 	return user, nil
 }
 
-func (repository *UserRepositoryImpl) GetUserBySession(ctx context.Context, tx *sql.Tx, sessionId string) (domain.User, error) {
+func (repository *UserRepositoryImpl) GetUserBySession(ctx context.Context, tx pgx.Tx, sessionId string) (domain.User, error) {
 	SQL := `
 	SELECT
 		u.id,
@@ -158,7 +159,7 @@ func (repository *UserRepositoryImpl) GetUserBySession(ctx context.Context, tx *
 	`
 
 	var user domain.User
-	err := tx.QueryRowContext(ctx, SQL, sessionId).Scan(
+	err := tx.QueryRow(ctx, SQL, sessionId).Scan(
 		&user.Id,
 		&nim,
 		&user.FullName,
@@ -184,7 +185,7 @@ func (repository *UserRepositoryImpl) GetUserBySession(ctx context.Context, tx *
 	return user, nil
 }
 
-func (repository *UserRepositoryImpl) GetAdmins(ctx context.Context, tx *sql.Tx) ([]domain.User, error) {
+func (repository *UserRepositoryImpl) GetAdmins(ctx context.Context, tx pgx.Tx) ([]domain.User, error) {
 	SQL := `
 	SELECT id, nim, full_name, study_program, password, role, phone_number, created_at, updated_at
 	FROM users
@@ -192,7 +193,7 @@ func (repository *UserRepositoryImpl) GetAdmins(ctx context.Context, tx *sql.Tx)
 	`
 
 	var users []domain.User
-	rows, err := tx.QueryContext(ctx, SQL, "admin")
+	rows, err := tx.Query(ctx, SQL, "admin")
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +239,7 @@ func (repository *UserRepositoryImpl) GetAdmins(ctx context.Context, tx *sql.Tx)
 	return users, nil
 }
 
-func (repository *UserRepositoryImpl) GetById(ctx context.Context, tx *sql.Tx, userId int) (domain.User, error) {
+func (repository *UserRepositoryImpl) GetById(ctx context.Context, tx pgx.Tx, userId int) (domain.User, error) {
 	SQL := `
 	SELECT id, nim, full_name, study_program, role, phone_number, created_at, updated_at
 	FROM users
@@ -246,7 +247,7 @@ func (repository *UserRepositoryImpl) GetById(ctx context.Context, tx *sql.Tx, u
 	`
 
 	var user domain.User
-	err := tx.QueryRowContext(ctx, SQL, userId).Scan(
+	err := tx.QueryRow(ctx, SQL, userId).Scan(
 		&user.Id,
 		&nim,
 		&user.FullName,
@@ -272,14 +273,14 @@ func (repository *UserRepositoryImpl) GetById(ctx context.Context, tx *sql.Tx, u
 	return user, nil
 }
 
-func (repository *UserRepositoryImpl) GetAll(ctx context.Context, tx *sql.Tx) ([]domain.User, error) {
+func (repository *UserRepositoryImpl) GetAll(ctx context.Context, tx pgx.Tx) ([]domain.User, error) {
 	SQL := `
 	SELECT id, nim, full_name, study_program, role, phone_number, created_at, updated_at
 	FROM users
 	`
 
 	var users []domain.User
-	rows, err := tx.QueryContext(ctx, SQL)
+	rows, err := tx.Query(ctx, SQL)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +322,7 @@ func (repository *UserRepositoryImpl) GetAll(ctx context.Context, tx *sql.Tx) ([
 	return users, nil
 }
 
-func (repository *UserRepositoryImpl) GetByIdWithPassword(ctx context.Context, tx *sql.Tx, userId int) (domain.User, error) {
+func (repository *UserRepositoryImpl) GetByIdWithPassword(ctx context.Context, tx pgx.Tx, userId int) (domain.User, error) {
 	SQL := `
 	SELECT id, nim, full_name, study_program, password, role, phone_number, created_at, updated_at
 	FROM users
@@ -329,7 +330,7 @@ func (repository *UserRepositoryImpl) GetByIdWithPassword(ctx context.Context, t
 	`
 
 	var user domain.User
-	err := tx.QueryRowContext(ctx, SQL, userId).Scan(
+	err := tx.QueryRow(ctx, SQL, userId).Scan(
 		&user.Id,
 		&nim,
 		&user.FullName,
@@ -359,7 +360,7 @@ func (repository *UserRepositoryImpl) GetByIdWithPassword(ctx context.Context, t
 	return user, nil
 }
 
-func (repository *UserRepositoryImpl) UpdateById(ctx context.Context, tx *sql.Tx, userId int, user domain.User) (domain.User, error) {
+func (repository *UserRepositoryImpl) UpdateById(ctx context.Context, tx pgx.Tx, userId int, user domain.User) (domain.User, error) {
 	SQL := `
 	UPDATE users
 	SET nim = NULLIF($1, ''), full_name = $2, study_program = NULLIF($3, ''), password = NULLIF($4, ''), role = $5, phone_number = $6, updated_at = $7
@@ -368,7 +369,7 @@ func (repository *UserRepositoryImpl) UpdateById(ctx context.Context, tx *sql.Tx
 
 	updatedAt := time.Now()
 
-	_, err := tx.ExecContext(
+	_, err := tx.Exec(
 		ctx,
 		SQL,
 		user.NIM,
@@ -398,13 +399,13 @@ func (repository *UserRepositoryImpl) UpdateById(ctx context.Context, tx *sql.Tx
 	}, nil
 }
 
-func (repository *UserRepositoryImpl) DeleteById(ctx context.Context, tx *sql.Tx, userId int) error {
+func (repository *UserRepositoryImpl) DeleteById(ctx context.Context, tx pgx.Tx, userId int) error {
 	SQL := `
 	DELETE FROM users
 	WHERE id = $1
 	`
 
-	_, err := tx.ExecContext(ctx, SQL, userId)
+	_, err := tx.Exec(ctx, SQL, userId)
 	if err != nil {
 		return err
 	}
@@ -412,7 +413,7 @@ func (repository *UserRepositoryImpl) DeleteById(ctx context.Context, tx *sql.Tx
 	return nil
 }
 
-func (repository *UserRepositoryImpl) GetByPhoneNumber(ctx context.Context, tx *sql.Tx, phoneNumber string) (domain.User, error) {
+func (repository *UserRepositoryImpl) GetByPhoneNumber(ctx context.Context, tx pgx.Tx, phoneNumber string) (domain.User, error) {
 	SQL := `
 	SELECT id, nim, full_name, study_program, password, role, phone_number, created_at, updated_at
 	FROM users
@@ -420,7 +421,7 @@ func (repository *UserRepositoryImpl) GetByPhoneNumber(ctx context.Context, tx *
 	`
 
 	var user domain.User
-	err := tx.QueryRowContext(ctx, SQL, phoneNumber).Scan(
+	err := tx.QueryRow(ctx, SQL, phoneNumber).Scan(
 		&user.Id,
 		&nim,
 		&user.FullName,
@@ -450,7 +451,7 @@ func (repository *UserRepositoryImpl) GetByPhoneNumber(ctx context.Context, tx *
 	return user, nil
 }
 
-func (repository *UserRepositoryImpl) SaveBulk(ctx context.Context, tx *sql.Tx, users []domain.User) ([]domain.User, error) {
+func (repository *UserRepositoryImpl) SaveBulk(ctx context.Context, tx pgx.Tx, users []domain.User) ([]domain.User, error) {
 	var (
 		queryBuilder  strings.Builder
 		args          []interface{}
@@ -476,7 +477,7 @@ func (repository *UserRepositoryImpl) SaveBulk(ctx context.Context, tx *sql.Tx, 
 
 	query := queryBuilder.String()
 
-	rows, err := tx.QueryContext(ctx, query, args...)
+	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -511,7 +512,7 @@ func (repository *UserRepositoryImpl) SaveBulk(ctx context.Context, tx *sql.Tx, 
 	return usersResponse, nil
 }
 
-func (repository *UserRepositoryImpl) GetUsersWithNullPassword(ctx context.Context, tx *sql.Tx) ([]domain.User, error) {
+func (repository *UserRepositoryImpl) GetUsersWithNullPassword(ctx context.Context, tx pgx.Tx) ([]domain.User, error) {
 	SQL := `
 	SELECT id, nim, full_name, study_program, role, phone_number, created_at, updated_at
 	FROM users
@@ -519,7 +520,7 @@ func (repository *UserRepositoryImpl) GetUsersWithNullPassword(ctx context.Conte
 	`
 
 	var users []domain.User
-	rows, err := tx.QueryContext(ctx, SQL)
+	rows, err := tx.Query(ctx, SQL)
 	if err != nil {
 		return nil, err
 	}
@@ -561,7 +562,7 @@ func (repository *UserRepositoryImpl) GetUsersWithNullPassword(ctx context.Conte
 	return users, nil
 }
 
-func (repository *UserRepositoryImpl) UpdateBulk(ctx context.Context, tx *sql.Tx, users []domain.User) error {
+func (repository *UserRepositoryImpl) UpdateBulk(ctx context.Context, tx pgx.Tx, users []domain.User) error {
 	var (
 		queryBuilder strings.Builder
 		args         []interface{}
@@ -592,7 +593,7 @@ func (repository *UserRepositoryImpl) UpdateBulk(ctx context.Context, tx *sql.Tx
 
 	query := queryBuilder.String()
 
-	rows, err := tx.QueryContext(ctx, query, args...)
+	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
 		return err
 	}

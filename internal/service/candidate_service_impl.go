@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	envConfig "github.com/mhaatha/HIMA-TI-e-Election/internal/config"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
@@ -24,7 +24,7 @@ import (
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/repository"
 )
 
-func NewCandidateService(candidateRepository repository.CandidateRepository, envConfig *envConfig.Config, voteService VoteService, db *sql.DB, validate *validator.Validate) CandidateService {
+func NewCandidateService(candidateRepository repository.CandidateRepository, envConfig *envConfig.Config, voteService VoteService, db *pgxpool.Pool, validate *validator.Validate) CandidateService {
 	return &CandidateServiceImpl{
 		CandidateRepository: candidateRepository,
 		EnvConfig:           envConfig,
@@ -38,7 +38,7 @@ type CandidateServiceImpl struct {
 	CandidateRepository repository.CandidateRepository
 	EnvConfig           *envConfig.Config
 	VoteService         VoteService
-	DB                  *sql.DB
+	DB                  *pgxpool.Pool
 	Validate            *validator.Validate
 }
 
@@ -55,7 +55,7 @@ func (service *CandidateServiceImpl) Create(ctx context.Context, request web.Can
 	}
 
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.CandidateResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -64,7 +64,7 @@ func (service *CandidateServiceImpl) Create(ctx context.Context, request web.Can
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Get all candidates for the shake of validation
 	candidates, err := service.CandidateRepository.GetAll(ctx, tx)
@@ -161,7 +161,7 @@ func (service *CandidateServiceImpl) Create(ctx context.Context, request web.Can
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.CandidateResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -176,7 +176,7 @@ func (service *CandidateServiceImpl) Create(ctx context.Context, request web.Can
 
 func (service *CandidateServiceImpl) GetCandidates(ctx context.Context, period string) ([]web.CandidateResponseWithURL, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return []web.CandidateResponseWithURL{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -185,7 +185,7 @@ func (service *CandidateServiceImpl) GetCandidates(ctx context.Context, period s
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Create presigned URL for GET
 	cfg, err := config.LoadDefaultConfig(context.TODO(),
@@ -347,7 +347,7 @@ func (service *CandidateServiceImpl) GetCandidates(ctx context.Context, period s
 
 func (service *CandidateServiceImpl) GetCandidateById(ctx context.Context, candidateId int) (web.CandidateResponseWithURL, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.CandidateResponseWithURL{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -356,7 +356,7 @@ func (service *CandidateServiceImpl) GetCandidateById(ctx context.Context, candi
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Create presigned URL for GET
 	cfg, err := config.LoadDefaultConfig(context.TODO(),
@@ -447,7 +447,7 @@ func (service *CandidateServiceImpl) UpdateCandidateById(ctx context.Context, ca
 	}
 
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.CandidateResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -456,7 +456,7 @@ func (service *CandidateServiceImpl) UpdateCandidateById(ctx context.Context, ca
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Request body cannot be empty validation
 	if helper.IsEmptyStruct(request) {
@@ -617,7 +617,7 @@ func (service *CandidateServiceImpl) UpdateCandidateById(ctx context.Context, ca
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.CandidateResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -631,7 +631,7 @@ func (service *CandidateServiceImpl) UpdateCandidateById(ctx context.Context, ca
 
 func (service *CandidateServiceImpl) DeleteCandidateById(ctx context.Context, candidateId int) error {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return appError.NewAppError(
 			http.StatusInternalServerError,
@@ -640,7 +640,7 @@ func (service *CandidateServiceImpl) DeleteCandidateById(ctx context.Context, ca
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Get candidate by id
 	candidate, err := service.CandidateRepository.GetById(ctx, tx, candidateId)
@@ -729,7 +729,7 @@ func (service *CandidateServiceImpl) DeleteCandidateById(ctx context.Context, ca
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",

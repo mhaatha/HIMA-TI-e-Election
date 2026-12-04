@@ -2,9 +2,9 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/domain"
 )
 
@@ -14,14 +14,14 @@ func NewVoteRepository() VoteRepository {
 
 type VoteRepositoryImpl struct{}
 
-func (repository *VoteRepositoryImpl) GetByCandidateId(ctx context.Context, tx *sql.Tx, candidateId int) ([]domain.Vote, error) {
+func (repository *VoteRepositoryImpl) GetByCandidateId(ctx context.Context, tx pgx.Tx, candidateId int) ([]domain.Vote, error) {
 	SQL := `
 	SELECT id, candidate_id, hashed_nim, created_at
 	FROM votes
 	WHERE candidate_id = $1
 	`
 
-	rows, err := tx.QueryContext(ctx, SQL, candidateId)
+	rows, err := tx.Query(ctx, SQL, candidateId)
 	if err != nil {
 		return []domain.Vote{}, nil
 	}
@@ -48,7 +48,7 @@ func (repository *VoteRepositoryImpl) GetByCandidateId(ctx context.Context, tx *
 	return votes, nil
 }
 
-func (repository *VoteRepositoryImpl) IsUserVotedInPeriod(ctx context.Context, tx *sql.Tx, hashedNIM string) (bool, error) {
+func (repository *VoteRepositoryImpl) IsUserVotedInPeriod(ctx context.Context, tx pgx.Tx, hashedNIM string) (bool, error) {
 	var exists bool
 
 	SQL := `
@@ -62,7 +62,7 @@ func (repository *VoteRepositoryImpl) IsUserVotedInPeriod(ctx context.Context, t
 
 	currentYear := time.Now().Year()
 
-	err := tx.QueryRowContext(ctx, SQL, hashedNIM, currentYear).Scan(&exists)
+	err := tx.QueryRow(ctx, SQL, hashedNIM, currentYear).Scan(&exists)
 	if err != nil {
 		return exists, err
 	}
@@ -70,14 +70,14 @@ func (repository *VoteRepositoryImpl) IsUserVotedInPeriod(ctx context.Context, t
 	return exists, nil
 }
 
-func (repository *VoteRepositoryImpl) SaveVoteRecord(ctx context.Context, tx *sql.Tx, vote domain.Vote) (domain.Vote, error) {
+func (repository *VoteRepositoryImpl) SaveVoteRecord(ctx context.Context, tx pgx.Tx, vote domain.Vote) (domain.Vote, error) {
 	SQL := `
 	INSERT INTO votes (candidate_id, hashed_nim)
 	VALUES ($1, $2)
 	RETURNING id, created_at
 	`
 
-	err := tx.QueryRowContext(ctx, SQL, vote.CandidateId, vote.HashedNim).Scan(&vote.Id, &vote.CreatedAt)
+	err := tx.QueryRow(ctx, SQL, vote.CandidateId, vote.HashedNim).Scan(&vote.Id, &vote.CreatedAt)
 	if err != nil {
 		return domain.Vote{}, err
 	}
@@ -85,7 +85,7 @@ func (repository *VoteRepositoryImpl) SaveVoteRecord(ctx context.Context, tx *sq
 	return vote, nil
 }
 
-func (repository *VoteRepositoryImpl) GetTotalVotesByCandidateId(ctx context.Context, tx *sql.Tx, candidateId int) (int, error) {
+func (repository *VoteRepositoryImpl) GetTotalVotesByCandidateId(ctx context.Context, tx pgx.Tx, candidateId int) (int, error) {
 	SQL := `
 	SELECT total FROM votes_summary
 	WHERE candidate_id = $1
@@ -93,7 +93,7 @@ func (repository *VoteRepositoryImpl) GetTotalVotesByCandidateId(ctx context.Con
 
 	var total int
 
-	err := tx.QueryRowContext(ctx, SQL, candidateId).Scan(&total)
+	err := tx.QueryRow(ctx, SQL, candidateId).Scan(&total)
 	if err != nil {
 		return 0, err
 	}
@@ -101,7 +101,7 @@ func (repository *VoteRepositoryImpl) GetTotalVotesByCandidateId(ctx context.Con
 	return total, nil
 }
 
-func (repository *VoteRepositoryImpl) IsUserEverVoted(ctx context.Context, tx *sql.Tx, userId int) (bool, error) {
+func (repository *VoteRepositoryImpl) IsUserEverVoted(ctx context.Context, tx pgx.Tx, userId int) (bool, error) {
 	SQL := `
 	SELECT EXISTS (
 		SELECT 1
@@ -114,7 +114,7 @@ func (repository *VoteRepositoryImpl) IsUserEverVoted(ctx context.Context, tx *s
 
 	var hasVoted bool
 
-	err := tx.QueryRowContext(ctx, SQL, userId).Scan(&hasVoted)
+	err := tx.QueryRow(ctx, SQL, userId).Scan(&hasVoted)
 	if err != nil {
 		return false, err
 	}

@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/jackc/pgx/v5/pgxpool"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/domain"
@@ -15,7 +15,7 @@ import (
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/repository"
 )
 
-func NewAuthService(authRepository repository.AuthRepository, userService UserService, db *sql.DB, validate *validator.Validate) AuthService {
+func NewAuthService(authRepository repository.AuthRepository, userService UserService, db *pgxpool.Pool, validate *validator.Validate) AuthService {
 	return &AuthServiceImpl{
 		AuthRepository: authRepository,
 		UserService:    userService,
@@ -27,7 +27,7 @@ func NewAuthService(authRepository repository.AuthRepository, userService UserSe
 type AuthServiceImpl struct {
 	AuthRepository repository.AuthRepository
 	UserService    UserService
-	DB             *sql.DB
+	DB             *pgxpool.Pool
 	Validate       *validator.Validate
 }
 
@@ -44,7 +44,7 @@ func (service *AuthServiceImpl) LoginUser(ctx context.Context, maxAge int, reque
 	}
 
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.LoginResponse{}, "", appError.NewAppError(
 			http.StatusInternalServerError,
@@ -53,7 +53,7 @@ func (service *AuthServiceImpl) LoginUser(ctx context.Context, maxAge int, reque
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Get user by NIM to check password
 	user, err := service.UserService.GetByNIM(ctx, request.NIM)
@@ -92,7 +92,7 @@ func (service *AuthServiceImpl) LoginUser(ctx context.Context, maxAge int, reque
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.LoginResponse{}, "", appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -129,7 +129,7 @@ func (service *AuthServiceImpl) LoginAdmin(ctx context.Context, maxAge int, requ
 	}
 
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.LoginResponse{}, "", appError.NewAppError(
 			http.StatusInternalServerError,
@@ -138,7 +138,7 @@ func (service *AuthServiceImpl) LoginAdmin(ctx context.Context, maxAge int, requ
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Check if any password matches
 	admins, err := service.UserService.GetAdmins(ctx)
@@ -169,7 +169,7 @@ func (service *AuthServiceImpl) LoginAdmin(ctx context.Context, maxAge int, requ
 			}
 
 			// Commit transaction
-			if err = tx.Commit(); err != nil {
+			if err = tx.Commit(ctx); err != nil {
 				return web.LoginResponse{}, "", appError.NewAppError(
 					http.StatusInternalServerError,
 					"Internal Server Error",
@@ -204,7 +204,7 @@ func (service *AuthServiceImpl) LoginAdmin(ctx context.Context, maxAge int, requ
 
 func (service *AuthServiceImpl) Logout(ctx context.Context, sessionId string) error {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return appError.NewAppError(
 			http.StatusInternalServerError,
@@ -213,7 +213,7 @@ func (service *AuthServiceImpl) Logout(ctx context.Context, sessionId string) er
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Delete session
 	err = service.AuthRepository.Delete(ctx, tx, sessionId)
@@ -227,7 +227,7 @@ func (service *AuthServiceImpl) Logout(ctx context.Context, sessionId string) er
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -241,7 +241,7 @@ func (service *AuthServiceImpl) Logout(ctx context.Context, sessionId string) er
 
 func (service *AuthServiceImpl) UserValidateSession(ctx context.Context, sessionId string) (web.SessionResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.SessionResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -250,7 +250,7 @@ func (service *AuthServiceImpl) UserValidateSession(ctx context.Context, session
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Get session
 	session, err := service.AuthRepository.GetSessionById(ctx, tx, sessionId)
@@ -274,7 +274,7 @@ func (service *AuthServiceImpl) UserValidateSession(ctx context.Context, session
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.SessionResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -288,7 +288,7 @@ func (service *AuthServiceImpl) UserValidateSession(ctx context.Context, session
 
 func (service *AuthServiceImpl) AdminValidateSession(ctx context.Context, sessionId string) (web.SessionResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.SessionResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -297,7 +297,7 @@ func (service *AuthServiceImpl) AdminValidateSession(ctx context.Context, sessio
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Get session
 	session, err := service.AuthRepository.GetSessionById(ctx, tx, sessionId)
@@ -333,7 +333,7 @@ func (service *AuthServiceImpl) AdminValidateSession(ctx context.Context, sessio
 	}
 
 	// Commit transcation
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.SessionResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/domain"
@@ -18,7 +18,7 @@ import (
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/repository"
 )
 
-func NewVoteService(voteRepository repository.VoteRepository, votingAccessRepository repository.VotingAccessRepository, authRepository repository.AuthRepository, userService UserService, db *sql.DB, validate *validator.Validate) VoteService {
+func NewVoteService(voteRepository repository.VoteRepository, votingAccessRepository repository.VotingAccessRepository, authRepository repository.AuthRepository, userService UserService, db *pgxpool.Pool, validate *validator.Validate) VoteService {
 	return &VoteServiceImpl{
 		VoteRepository:         voteRepository,
 		VotingAccessRepository: votingAccessRepository,
@@ -35,7 +35,7 @@ type VoteServiceImpl struct {
 	VotingAccessRepository repository.VotingAccessRepository
 	AuthRepository         repository.AuthRepository
 	UserService            UserService
-	DB                     *sql.DB
+	DB                     *pgxpool.Pool
 	Validate               *validator.Validate
 }
 
@@ -46,7 +46,7 @@ func (service *VoteServiceImpl) SetCandidateService(candidateService CandidateSe
 
 func (service *VoteServiceImpl) GetByCandidateId(ctx context.Context, candidateId int) ([]web.VoteResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return []web.VoteResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -55,7 +55,7 @@ func (service *VoteServiceImpl) GetByCandidateId(ctx context.Context, candidateI
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Call repository
 	votes, err := service.VoteRepository.GetByCandidateId(ctx, tx, candidateId)
@@ -84,7 +84,7 @@ func (service *VoteServiceImpl) SaveVoteRecord(ctx context.Context, request web.
 	}
 
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.VoteCreateResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -93,7 +93,7 @@ func (service *VoteServiceImpl) SaveVoteRecord(ctx context.Context, request web.
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Only candidate in this period that can be voted
 	// Get candidate by candidate_id
@@ -171,7 +171,7 @@ func (service *VoteServiceImpl) SaveVoteRecord(ctx context.Context, request web.
 	slog.Info("User has voted", "name", user.FullName, "nim", user.NIM, "program", user.StudyProgram)
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.VoteCreateResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -187,7 +187,7 @@ func (service *VoteServiceImpl) SaveVoteRecord(ctx context.Context, request web.
 
 func (service *VoteServiceImpl) GetTotalVotesByCandidateId(ctx context.Context, candidateId int) (web.TotalVoteResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.TotalVoteResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -196,7 +196,7 @@ func (service *VoteServiceImpl) GetTotalVotesByCandidateId(ctx context.Context, 
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Call repository
 	totalVotes, err := service.VoteRepository.GetTotalVotesByCandidateId(ctx, tx, candidateId)
@@ -226,7 +226,7 @@ func (service *VoteServiceImpl) GetTotalVotesByCandidateId(ctx context.Context, 
 
 func (service *VoteServiceImpl) CheckIfUserHasVoted(ctx context.Context, sessionId string) (bool, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return false, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -235,7 +235,7 @@ func (service *VoteServiceImpl) CheckIfUserHasVoted(ctx context.Context, session
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Check if sessionId is not from admin
 	// Get session by sessionId

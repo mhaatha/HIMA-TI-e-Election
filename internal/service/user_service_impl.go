@@ -1,18 +1,14 @@
 package service
 
 import (
-	"bytes"
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	envConfig "github.com/mhaatha/HIMA-TI-e-Election/internal/config"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
@@ -21,7 +17,7 @@ import (
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/repository"
 )
 
-func NewUserService(userRepository repository.UserRepository, votingAccessRepository repository.VotingAccessRepository, envConfig *envConfig.Config, db *sql.DB, validate *validator.Validate) UserService {
+func NewUserService(userRepository repository.UserRepository, votingAccessRepository repository.VotingAccessRepository, envConfig *envConfig.Config, db *pgxpool.Pool, validate *validator.Validate) UserService {
 	return &UserServiceImpl{
 		UserRepository:         userRepository,
 		VotingAccessRepository: votingAccessRepository,
@@ -35,7 +31,7 @@ type UserServiceImpl struct {
 	UserRepository         repository.UserRepository
 	VotingAccessRepository repository.VotingAccessRepository
 	EnvConfig              *envConfig.Config
-	DB                     *sql.DB
+	DB                     *pgxpool.Pool
 	Validate               *validator.Validate
 }
 
@@ -52,7 +48,7 @@ func (service *UserServiceImpl) Create(ctx context.Context, request web.UserCrea
 	}
 
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -61,7 +57,7 @@ func (service *UserServiceImpl) Create(ctx context.Context, request web.UserCrea
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Check if NIM already exists
 	user, err := service.UserRepository.GetByNIM(ctx, tx, request.NIM)
@@ -134,7 +130,7 @@ func (service *UserServiceImpl) Create(ctx context.Context, request web.UserCrea
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -159,7 +155,7 @@ func (service *UserServiceImpl) UpdateCurrent(ctx context.Context, sessionId str
 	}
 
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -168,7 +164,7 @@ func (service *UserServiceImpl) UpdateCurrent(ctx context.Context, sessionId str
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Create map of fields to update
 	updates := make(map[string]interface{})
@@ -238,7 +234,7 @@ func (service *UserServiceImpl) UpdateCurrent(ctx context.Context, sessionId str
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -252,7 +248,7 @@ func (service *UserServiceImpl) UpdateCurrent(ctx context.Context, sessionId str
 
 func (service *UserServiceImpl) GetCurrent(ctx context.Context, sessionId string) (web.UserResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -261,7 +257,7 @@ func (service *UserServiceImpl) GetCurrent(ctx context.Context, sessionId string
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Check if user exists
 	user, err := service.UserRepository.GetUserBySession(ctx, tx, sessionId)
@@ -279,7 +275,7 @@ func (service *UserServiceImpl) GetCurrent(ctx context.Context, sessionId string
 
 func (service *UserServiceImpl) GetByNIM(ctx context.Context, nim string) (web.UserGetByNimResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.UserGetByNimResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -288,7 +284,7 @@ func (service *UserServiceImpl) GetByNIM(ctx context.Context, nim string) (web.U
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Check if NIM exists
 	user, err := service.UserRepository.GetByNIM(ctx, tx, nim)
@@ -306,7 +302,7 @@ func (service *UserServiceImpl) GetByNIM(ctx context.Context, nim string) (web.U
 
 func (service *UserServiceImpl) GetAdmins(ctx context.Context) ([]web.AdminResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return []web.AdminResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -315,7 +311,7 @@ func (service *UserServiceImpl) GetAdmins(ctx context.Context) ([]web.AdminRespo
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Get admins
 	admins, err := service.UserRepository.GetAdmins(ctx, tx)
@@ -333,7 +329,7 @@ func (service *UserServiceImpl) GetAdmins(ctx context.Context) ([]web.AdminRespo
 
 func (service *UserServiceImpl) GetById(ctx context.Context, userId int) (web.UserResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -342,7 +338,7 @@ func (service *UserServiceImpl) GetById(ctx context.Context, userId int) (web.Us
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Check if user exists
 	user, err := service.UserRepository.GetById(ctx, tx, userId)
@@ -360,7 +356,7 @@ func (service *UserServiceImpl) GetById(ctx context.Context, userId int) (web.Us
 
 func (service *UserServiceImpl) GetAll(ctx context.Context) ([]web.UserResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return []web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -369,7 +365,7 @@ func (service *UserServiceImpl) GetAll(ctx context.Context) ([]web.UserResponse,
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Get users
 	users, err := service.UserRepository.GetAll(ctx, tx)
@@ -398,7 +394,7 @@ func (service *UserServiceImpl) UpdateById(ctx context.Context, userId int, requ
 	}
 
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -407,7 +403,7 @@ func (service *UserServiceImpl) UpdateById(ctx context.Context, userId int, requ
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Check if user exists
 	user, err := service.UserRepository.GetByIdWithPassword(ctx, tx, userId)
@@ -551,7 +547,7 @@ func (service *UserServiceImpl) UpdateById(ctx context.Context, userId int, requ
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -565,7 +561,7 @@ func (service *UserServiceImpl) UpdateById(ctx context.Context, userId int, requ
 
 func (service *UserServiceImpl) DeleteById(ctx context.Context, userId int) error {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return appError.NewAppError(
 			http.StatusInternalServerError,
@@ -574,7 +570,7 @@ func (service *UserServiceImpl) DeleteById(ctx context.Context, userId int) erro
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	// Check if user exists
 	_, err = service.UserRepository.GetById(ctx, tx, userId)
@@ -628,7 +624,7 @@ func (service *UserServiceImpl) DeleteById(ctx context.Context, userId int) erro
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -642,7 +638,7 @@ func (service *UserServiceImpl) DeleteById(ctx context.Context, userId int) erro
 
 func (service *UserServiceImpl) CreateBulk(ctx context.Context, request []web.UserCreateRequest) ([]web.UserResponse, error) {
 	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
+	tx, err := service.DB.Begin(ctx)
 	if err != nil {
 		return []web.UserResponse{}, appError.NewAppError(
 			http.StatusInternalServerError,
@@ -651,7 +647,7 @@ func (service *UserServiceImpl) CreateBulk(ctx context.Context, request []web.Us
 			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
 		)
 	}
-	defer helper.RollbackQuietly(tx)
+	defer helper.RollbackQuietly(ctx, tx)
 
 	var users []domain.User
 
@@ -733,7 +729,7 @@ func (service *UserServiceImpl) CreateBulk(ctx context.Context, request []web.Us
 	}
 
 	// Commit transaction
-	if err = tx.Commit(); err != nil {
+	if err = tx.Commit(ctx); err != nil {
 		return nil, appError.NewAppError(
 			http.StatusInternalServerError,
 			"Internal Server Error",
@@ -746,181 +742,181 @@ func (service *UserServiceImpl) CreateBulk(ctx context.Context, request []web.Us
 }
 
 func (service *UserServiceImpl) GeneratePassword(ctx context.Context) error {
-	// Open Transaction
-	tx, err := service.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return appError.NewAppError(
-			http.StatusInternalServerError,
-			"Internal Server Error",
-			"Failed to process your request due to an unexpected error. Please try again later.",
-			fmt.Errorf("%w: %v", appError.ErrTransaction, err),
-		)
-	}
-	defer helper.RollbackQuietly(tx)
+	// // Open Transaction
+	// tx, err := service.DB.Begin(ctx)
+	// if err != nil {
+	// 	return appError.NewAppError(
+	// 		http.StatusInternalServerError,
+	// 		"Internal Server Error",
+	// 		"Failed to process your request due to an unexpected error. Please try again later.",
+	// 		fmt.Errorf("%w: %v", appError.ErrTransaction, err),
+	// 	)
+	// }
+	// defer helper.RollbackQuietly(ctx, tx)
 
-	// Get all users with null password
-	users, err := service.UserRepository.GetUsersWithNullPassword(ctx, tx)
-	if err != nil {
-		return appError.NewAppError(
-			http.StatusInternalServerError,
-			"Internal Server Error",
-			"Failed to process your request due to an unexpected error. Please try again later.",
-			fmt.Errorf("failed to get users with null password: %w", err),
-		)
-	}
+	// // Get all users with null password
+	// users, err := service.UserRepository.GetUsersWithNullPassword(ctx, tx)
+	// if err != nil {
+	// 	return appError.NewAppError(
+	// 		http.StatusInternalServerError,
+	// 		"Internal Server Error",
+	// 		"Failed to process your request due to an unexpected error. Please try again later.",
+	// 		fmt.Errorf("failed to get users with null password: %w", err),
+	// 	)
+	// }
 
-	if len(users) == 0 {
-		slog.Info("No users with null password, skipping password generation")
-		return appError.NewAppError(
-			http.StatusOK,
-			"No users with null password",
-			"Password generation skipped",
-			nil,
-		)
-	}
+	// if len(users) == 0 {
+	// 	slog.Info("No users with null password, skipping password generation")
+	// 	return appError.NewAppError(
+	// 		http.StatusOK,
+	// 		"No users with null password",
+	// 		"Password generation skipped",
+	// 		nil,
+	// 	)
+	// }
 
-	var listOfUsers []domain.User
-	/*
-		Required data to perform send message via WhatsApp:
-		1. FullName
-		2. Password
-		3. PhoneNumber
-	*/
-	var willBeSendToWhatsApp []domain.User
+	// var listOfUsers []domain.User
+	// /*
+	// 	Required data to perform send message via WhatsApp:
+	// 	1. FullName
+	// 	2. Password
+	// 	3. PhoneNumber
+	// */
+	// var willBeSendToWhatsApp []domain.User
 
-	// Generate password for each user
-	for _, user := range users {
-		// Generate password
-		password, err := helper.GeneratePassword(helper.DefaultPasswordLength)
-		if err != nil {
-			return appError.NewAppError(
-				http.StatusInternalServerError,
-				"Internal Server Error",
-				"Failed to process your request due to an unexpected error. Please try again later.",
-				fmt.Errorf("failed to generate password: %w", err),
-			)
-		}
+	// // Generate password for each user
+	// for _, user := range users {
+	// 	// Generate password
+	// 	password, err := helper.GeneratePassword(helper.DefaultPasswordLength)
+	// 	if err != nil {
+	// 		return appError.NewAppError(
+	// 			http.StatusInternalServerError,
+	// 			"Internal Server Error",
+	// 			"Failed to process your request due to an unexpected error. Please try again later.",
+	// 			fmt.Errorf("failed to generate password: %w", err),
+	// 		)
+	// 	}
 
-		// Data that will be send to WA
-		willBeSendToWhatsApp = append(willBeSendToWhatsApp, domain.User{
-			FullName:    user.FullName,
-			Password:    password,
-			PhoneNumber: user.PhoneNumber,
-		})
+	// 	// Data that will be send to WA
+	// 	willBeSendToWhatsApp = append(willBeSendToWhatsApp, domain.User{
+	// 		FullName:    user.FullName,
+	// 		Password:    password,
+	// 		PhoneNumber: user.PhoneNumber,
+	// 	})
 
-		// Hash the password
-		hashedPassword, err := helper.HashPassword(password)
-		if err != nil {
-			return appError.NewAppError(
-				http.StatusInternalServerError,
-				"Internal Server Error",
-				"Failed to process your request due to an unexpected error. Please try again later.",
-				fmt.Errorf("failed to hash password: %w", err),
-			)
-		}
+	// 	// Hash the password
+	// 	hashedPassword, err := helper.HashPassword(password)
+	// 	if err != nil {
+	// 		return appError.NewAppError(
+	// 			http.StatusInternalServerError,
+	// 			"Internal Server Error",
+	// 			"Failed to process your request due to an unexpected error. Please try again later.",
+	// 			fmt.Errorf("failed to hash password: %w", err),
+	// 		)
+	// 	}
 
-		user.Password = hashedPassword
+	// 	user.Password = hashedPassword
 
-		listOfUsers = append(listOfUsers, user)
-	}
+	// 	listOfUsers = append(listOfUsers, user)
+	// }
 
-	// Bulk update for all users
-	err = service.UserRepository.UpdateBulk(ctx, tx, listOfUsers)
-	if err != nil {
-		return appError.NewAppError(
-			http.StatusInternalServerError,
-			"Internal Server Error",
-			"Failed to process your request due to an unexpected error. Please try again later.",
-			fmt.Errorf("failed to update user in bulk: %w", err),
-		)
-	}
+	// // Bulk update for all users
+	// err = service.UserRepository.UpdateBulk(ctx, tx, listOfUsers)
+	// if err != nil {
+	// 	return appError.NewAppError(
+	// 		http.StatusInternalServerError,
+	// 		"Internal Server Error",
+	// 		"Failed to process your request due to an unexpected error. Please try again later.",
+	// 		fmt.Errorf("failed to update user in bulk: %w", err),
+	// 	)
+	// }
 
-	// Send the password to WhatsApp using Fonnte
-	URL := service.EnvConfig.FonnteSendURL
-	for _, user := range willBeSendToWhatsApp {
-		payload := map[string]string{
-			"target":  user.PhoneNumber,
-			"message": fmt.Sprintf("Halo *%s*, ini adalah password Voting Anda: *%s*\nGunakan password ini untuk login dan berikan suara terbaikmu!\nTerima kasih atas partisipasinya.\n\nVote di sini: %s", user.FullName, user.Password, service.EnvConfig.FrontendURL),
-		}
+	// // Send the password to WhatsApp using Fonnte
+	// URL := service.EnvConfig.FonnteSendURL
+	// for _, user := range willBeSendToWhatsApp {
+	// 	payload := map[string]string{
+	// 		"target":  user.PhoneNumber,
+	// 		"message": fmt.Sprintf("Halo *%s*, ini adalah password Voting Anda: *%s*\nGunakan password ini untuk login dan berikan suara terbaikmu!\nTerima kasih atas partisipasinya.\n\nVote di sini: %s", user.FullName, user.Password, service.EnvConfig.FrontendURL),
+	// 	}
 
-		// Convert the user data to JSON
-		jsonPayload, err := json.Marshal(payload)
-		if err != nil {
-			return appError.NewAppError(
-				http.StatusInternalServerError,
-				"Internal Server Error",
-				"Failed to process your request due to an unexpected error. Please try again later.",
-				fmt.Errorf("failed to convert user data to JSON: %w", err),
-			)
-		}
+	// 	// Convert the user data to JSON
+	// 	jsonPayload, err := json.Marshal(payload)
+	// 	if err != nil {
+	// 		return appError.NewAppError(
+	// 			http.StatusInternalServerError,
+	// 			"Internal Server Error",
+	// 			"Failed to process your request due to an unexpected error. Please try again later.",
+	// 			fmt.Errorf("failed to convert user data to JSON: %w", err),
+	// 		)
+	// 	}
 
-		// Create the request
-		req, err := http.NewRequest(http.MethodPost, URL, bytes.NewBuffer(jsonPayload))
-		if err != nil {
-			return appError.NewAppError(
-				http.StatusInternalServerError,
-				"Internal Server Error",
-				"Failed to process your request due to an unexpected error. Please try again later.",
-				fmt.Errorf("failed to create request: %w", err),
-			)
-		}
+	// 	// Create the request
+	// 	req, err := http.NewRequest(http.MethodPost, URL, bytes.NewBuffer(jsonPayload))
+	// 	if err != nil {
+	// 		return appError.NewAppError(
+	// 			http.StatusInternalServerError,
+	// 			"Internal Server Error",
+	// 			"Failed to process your request due to an unexpected error. Please try again later.",
+	// 			fmt.Errorf("failed to create request: %w", err),
+	// 		)
+	// 	}
 
-		// Set the request header
-		req.Header.Set("Authorization", service.EnvConfig.FonnteAPIKey)
-		req.Header.Set("Content-Type", "application/json")
+	// 	// Set the request header
+	// 	req.Header.Set("Authorization", service.EnvConfig.FonnteAPIKey)
+	// 	req.Header.Set("Content-Type", "application/json")
 
-		// Send the request to Fonnte
-		client := http.Client{}
-		resp, err := client.Do(req)
-		if err != nil {
-			return appError.NewAppError(
-				http.StatusInternalServerError,
-				"Internal Server Error",
-				"Failed to process your request due to an unexpected error. Please try again later.",
-				fmt.Errorf("failed to send request to Fonnte: %w", err),
-			)
-		}
-		defer resp.Body.Close()
+	// 	// Send the request to Fonnte
+	// 	client := http.Client{}
+	// 	resp, err := client.Do(req)
+	// 	if err != nil {
+	// 		return appError.NewAppError(
+	// 			http.StatusInternalServerError,
+	// 			"Internal Server Error",
+	// 			"Failed to process your request due to an unexpected error. Please try again later.",
+	// 			fmt.Errorf("failed to send request to Fonnte: %w", err),
+	// 		)
+	// 	}
+	// 	defer resp.Body.Close()
 
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return appError.NewAppError(
-				http.StatusInternalServerError,
-				"Internal Server Error",
-				"Failed to process your request due to an unexpected error. Please try again later.",
-				fmt.Errorf("failed to read response body: %w", err),
-			)
-		}
+	// 	body, err := io.ReadAll(resp.Body)
+	// 	if err != nil {
+	// 		return appError.NewAppError(
+	// 			http.StatusInternalServerError,
+	// 			"Internal Server Error",
+	// 			"Failed to process your request due to an unexpected error. Please try again later.",
+	// 			fmt.Errorf("failed to read response body: %w", err),
+	// 		)
+	// 	}
 
-		var fonnteResp map[string]interface{}
-		if err := json.Unmarshal(body, &fonnteResp); err != nil {
-			return appError.NewAppError(
-				http.StatusInternalServerError,
-				"Internal Server Error",
-				"Failed to process your request due to an unexpected error. Please try again later.",
-				fmt.Errorf("failed to unmarshal response body: %w", err),
-			)
-		}
+	// 	var fonnteResp map[string]interface{}
+	// 	if err := json.Unmarshal(body, &fonnteResp); err != nil {
+	// 		return appError.NewAppError(
+	// 			http.StatusInternalServerError,
+	// 			"Internal Server Error",
+	// 			"Failed to process your request due to an unexpected error. Please try again later.",
+	// 			fmt.Errorf("failed to unmarshal response body: %w", err),
+	// 		)
+	// 	}
 
-		if !fonnteResp["status"].(bool) {
-			return appError.NewAppError(
-				http.StatusInternalServerError,
-				"Internal Server Error",
-				fmt.Sprintf("Failed to send message to WhatsApp: %v", fonnteResp["reason"].(string)),
-				fmt.Errorf("failed to send message to WhatsApp: %v", fonnteResp["reason"].(string)),
-			)
-		}
-	}
+	// 	if !fonnteResp["status"].(bool) {
+	// 		return appError.NewAppError(
+	// 			http.StatusInternalServerError,
+	// 			"Internal Server Error",
+	// 			fmt.Sprintf("Failed to send message to WhatsApp: %v", fonnteResp["reason"].(string)),
+	// 			fmt.Errorf("failed to send message to WhatsApp: %v", fonnteResp["reason"].(string)),
+	// 		)
+	// 	}
+	// }
 
-	// Commit transaction
-	if err = tx.Commit(); err != nil {
-		return appError.NewAppError(
-			http.StatusInternalServerError,
-			"Internal Server Error",
-			"Failed to process your request due to an unexpected error. Please try again later.",
-			fmt.Errorf("transaction commit failed: %w", err),
-		)
-	}
+	// // Commit transaction
+	// if err = tx.Commit(ctx); err != nil {
+	// 	return appError.NewAppError(
+	// 		http.StatusInternalServerError,
+	// 		"Internal Server Error",
+	// 		"Failed to process your request due to an unexpected error. Please try again later.",
+	// 		fmt.Errorf("transaction commit failed: %w", err),
+	// 	)
+	// }
 
 	return nil
 }

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"net/http"
 	"time"
@@ -12,13 +11,14 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/go-playground/validator/v10"
+	"github.com/jackc/pgx/v5/pgxpool"
 	envConfig "github.com/mhaatha/HIMA-TI-e-Election/internal/config"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/web"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/repository"
 )
 
-func NewUploadService(uploadRepository repository.UploadRepository, envConfig *envConfig.Config, db *sql.DB, validate *validator.Validate) UploadService {
+func NewUploadService(uploadRepository repository.UploadRepository, envConfig *envConfig.Config, db *pgxpool.Pool, validate *validator.Validate) UploadService {
 	return &UploadServiceImpl{
 		UploadRepository: uploadRepository,
 		EnvConfig:        envConfig,
@@ -30,7 +30,7 @@ func NewUploadService(uploadRepository repository.UploadRepository, envConfig *e
 type UploadServiceImpl struct {
 	UploadRepository repository.UploadRepository
 	EnvConfig        *envConfig.Config
-	DB               *sql.DB
+	DB               *pgxpool.Pool
 	Validate         *validator.Validate
 }
 
