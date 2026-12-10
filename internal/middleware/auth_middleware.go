@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/julienschmidt/httprouter"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/web"
@@ -17,8 +16,8 @@ type contextKey string
 
 const SessionContextKey contextKey = "session"
 
-func UserMiddleware(next httprouter.Handle, authService service.AuthService) httprouter.Handle {
-	return func(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func UserMiddleware(next http.HandlerFunc, authService service.AuthService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		// Get cookie from header
 		cookie, err := r.Cookie("e_election_session")
 
@@ -66,12 +65,12 @@ func UserMiddleware(next httprouter.Handle, authService service.AuthService) htt
 
 		// Send session data through context
 		ctx := context.WithValue(r.Context(), SessionContextKey, session)
-		next(w, r.WithContext(ctx), params)
+		next(w, r.WithContext(ctx))
 	}
 }
 
-func AdminMiddleware(next httprouter.Handle, authService service.AuthService) httprouter.Handle {
-	return func(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func AdminMiddleware(next http.HandlerFunc, authService service.AuthService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		// Get cookie from header
 		cookie, err := r.Cookie("e_election_session")
 
@@ -119,6 +118,6 @@ func AdminMiddleware(next httprouter.Handle, authService service.AuthService) ht
 
 		// Send session data through context
 		ctx := context.WithValue(r.Context(), SessionContextKey, session)
-		next(w, r.WithContext(ctx), params)
+		next(w, r.WithContext(ctx))
 	}
 }

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/julienschmidt/httprouter"
+	"github.com/go-chi/chi/v5"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/middleware"
@@ -28,7 +28,7 @@ type UserControllerImpl struct {
 	UserService service.UserService
 }
 
-func (controller *UserControllerImpl) Create(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *UserControllerImpl) Create(w http.ResponseWriter, r *http.Request) {
 	// Get request body and write it to userRequest
 	userRequest := web.UserCreateRequest{}
 	err := helper.ReadFromRequestBody(r, &userRequest)
@@ -75,7 +75,7 @@ func (controller *UserControllerImpl) Create(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-func (controller *UserControllerImpl) UpdateCurrent(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *UserControllerImpl) UpdateCurrent(w http.ResponseWriter, r *http.Request) {
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {
@@ -137,7 +137,7 @@ func (controller *UserControllerImpl) UpdateCurrent(w http.ResponseWriter, r *ht
 	})
 }
 
-func (controller *UserControllerImpl) GetCurrent(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *UserControllerImpl) GetCurrent(w http.ResponseWriter, r *http.Request) {
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {
@@ -191,7 +191,7 @@ func (controller *UserControllerImpl) GetCurrent(w http.ResponseWriter, r *http.
 	})
 }
 
-func (controller *UserControllerImpl) GetAll(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *UserControllerImpl) GetAll(w http.ResponseWriter, r *http.Request) {
 	// Call service
 	users, err := controller.UserService.GetAll(r.Context())
 	if err != nil {
@@ -230,9 +230,9 @@ func (controller *UserControllerImpl) GetAll(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-func (controller *UserControllerImpl) UpdateById(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *UserControllerImpl) UpdateById(w http.ResponseWriter, r *http.Request) {
 	// Get user id from named parameter
-	userId := params.ByName("userId")
+	userId := chi.URLParam(r, "userId")
 
 	// Convert query params to int
 	userIdInt, err := strconv.Atoi(userId)
@@ -295,9 +295,9 @@ func (controller *UserControllerImpl) UpdateById(w http.ResponseWriter, r *http.
 	})
 }
 
-func (controller *UserControllerImpl) DeleteById(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *UserControllerImpl) DeleteById(w http.ResponseWriter, r *http.Request) {
 	// Get user id from named parameter
-	userId := params.ByName("userId")
+	userId := chi.URLParam(r, "userId")
 
 	// Convert query params to int
 	userIdInt, err := strconv.Atoi(userId)
@@ -352,7 +352,7 @@ func (controller *UserControllerImpl) DeleteById(w http.ResponseWriter, r *http.
 	})
 }
 
-func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.Request) {
 	// Return 400 if request content-type isn't multipart/form-data
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		w.WriteHeader(http.StatusBadRequest)
@@ -515,7 +515,7 @@ func (controller *UserControllerImpl) BulkCreate(w http.ResponseWriter, r *http.
 	})
 }
 
-func (controller *UserControllerImpl) GeneratePassword(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *UserControllerImpl) GeneratePassword(w http.ResponseWriter, r *http.Request) {
 	// Call service
 	err := controller.UserService.GeneratePassword(r.Context())
 	if err != nil {

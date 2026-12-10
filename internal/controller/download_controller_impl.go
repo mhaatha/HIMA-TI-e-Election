@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/julienschmidt/httprouter"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/web"
@@ -22,7 +21,7 @@ type DownloadControllerImpl struct {
 	DownloadService service.DownloadService
 }
 
-func (controller *DownloadControllerImpl) GetPresignedUrl(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *DownloadControllerImpl) GetPresignedUrl(w http.ResponseWriter, r *http.Request) {
 	// Get query paramaters
 	filename := r.URL.Query().Get("filename")
 

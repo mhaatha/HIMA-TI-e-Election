@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/gorilla/websocket"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/julienschmidt/httprouter"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/middleware"
@@ -82,7 +82,7 @@ func (controller *VoteControllerImpl) BroadcastToClients(message string) {
 	}
 }
 
-func (controller *VoteControllerImpl) Save(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *VoteControllerImpl) Save(w http.ResponseWriter, r *http.Request) {
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {
@@ -144,9 +144,9 @@ func (controller *VoteControllerImpl) Save(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-func (controller *VoteControllerImpl) GetTotalVotesByCandidateId(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *VoteControllerImpl) GetTotalVotesByCandidateId(w http.ResponseWriter, r *http.Request) {
 	// Get id from named parameter
-	candidateId := params.ByName("candidateId")
+	candidateId := chi.URLParam(r, "candidateId")
 
 	// Convert query params to int
 	candidateIdInt, err := strconv.Atoi(candidateId)
@@ -199,7 +199,7 @@ func (controller *VoteControllerImpl) GetTotalVotesByCandidateId(w http.Response
 	})
 }
 
-func (controller *VoteControllerImpl) VotesLiveResult(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *VoteControllerImpl) VotesLiveResult(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		slog.Error("failed to upgrade connection", "error", err)
@@ -265,7 +265,7 @@ func (controller *VoteControllerImpl) ListenToDB(ctx context.Context) {
 	// }
 }
 
-func (controller *VoteControllerImpl) CheckIfUserHasVoted(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *VoteControllerImpl) CheckIfUserHasVoted(w http.ResponseWriter, r *http.Request) {
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {

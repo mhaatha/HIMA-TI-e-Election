@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/julienschmidt/httprouter"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/middleware"
@@ -28,7 +27,7 @@ type AuthControllerImpl struct {
 	AuthService service.AuthService
 }
 
-func (controller *AuthControllerImpl) Login(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *AuthControllerImpl) Login(w http.ResponseWriter, r *http.Request) {
 	// Get request body and write it to loginRequest
 	loginRequest := web.LoginRequest{}
 	err := helper.ReadFromRequestBody(r, &loginRequest)
@@ -94,7 +93,7 @@ func (controller *AuthControllerImpl) Login(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-func (controller *AuthControllerImpl) Logout(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *AuthControllerImpl) Logout(w http.ResponseWriter, r *http.Request) {
 	// Get cookie from context
 	cookie, ok := r.Context().Value(middleware.SessionContextKey).(web.SessionResponse)
 	if !ok {

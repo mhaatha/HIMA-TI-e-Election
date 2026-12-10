@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/julienschmidt/httprouter"
+	"github.com/go-chi/chi/v5"
 	appError "github.com/mhaatha/HIMA-TI-e-Election/internal/errors"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/helper"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/model/web"
@@ -24,7 +24,7 @@ type CandidateControllerImpl struct {
 	CandidateService service.CandidateService
 }
 
-func (controller *CandidateControllerImpl) Create(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *CandidateControllerImpl) Create(w http.ResponseWriter, r *http.Request) {
 	// Get request body and write it to candidateRequest
 	candidateRequest := web.CandidateCreateRequest{}
 	err := helper.ReadFromRequestBody(r, &candidateRequest)
@@ -71,7 +71,7 @@ func (controller *CandidateControllerImpl) Create(w http.ResponseWriter, r *http
 	})
 }
 
-func (controller *CandidateControllerImpl) GetCandidates(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *CandidateControllerImpl) GetCandidates(w http.ResponseWriter, r *http.Request) {
 	// Get query paramaters
 	period := r.URL.Query().Get("period")
 
@@ -113,9 +113,9 @@ func (controller *CandidateControllerImpl) GetCandidates(w http.ResponseWriter, 
 	})
 }
 
-func (controller *CandidateControllerImpl) GetCandidateById(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *CandidateControllerImpl) GetCandidateById(w http.ResponseWriter, r *http.Request) {
 	// Get id from named parameter
-	candidateId := params.ByName("candidateId")
+	candidateId := chi.URLParam(r, "candidateId")
 
 	// Convert query params to int
 	candidateIdInt, err := strconv.Atoi(candidateId)
@@ -170,9 +170,9 @@ func (controller *CandidateControllerImpl) GetCandidateById(w http.ResponseWrite
 	})
 }
 
-func (controller *CandidateControllerImpl) UpdateCandidateById(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *CandidateControllerImpl) UpdateCandidateById(w http.ResponseWriter, r *http.Request) {
 	// Get id from named parameter
-	candidateId := params.ByName("candidateId")
+	candidateId := chi.URLParam(r, "candidateId")
 
 	// Convert query params to int
 	candidateIdInt, err := strconv.Atoi(candidateId)
@@ -235,9 +235,9 @@ func (controller *CandidateControllerImpl) UpdateCandidateById(w http.ResponseWr
 	})
 }
 
-func (controller *CandidateControllerImpl) DeleteCandidateById(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
+func (controller *CandidateControllerImpl) DeleteCandidateById(w http.ResponseWriter, r *http.Request) {
 	// Get id from named parameter
-	candidateId := params.ByName("candidateId")
+	candidateId := chi.URLParam(r, "candidateId")
 
 	// Convert query params to int
 	candidateIdInt, err := strconv.Atoi(candidateId)

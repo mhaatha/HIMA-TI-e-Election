@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/julienschmidt/httprouter"
+	"github.com/go-chi/chi/v5"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/config"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/controller"
 	"github.com/mhaatha/HIMA-TI-e-Election/internal/database"
@@ -41,6 +41,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	r := chi.NewRouter()
+
 	// User Routes
 	userRepository := repository.NewUserRepository()
 	votingAccessRepository := repository.NewVotingAccessRepository()
@@ -62,8 +64,6 @@ func main() {
 	downloadService := service.NewDownloadService(downloadRepository, cfg, dbPool, config.Validate)
 	downloadController := controller.NewDownloadController(downloadService)
 
-	// Log Routes
-
 	// Vote Routes
 	voteRepository := repository.NewVoteRepository()
 	voteService := service.NewVoteService(voteRepository, votingAccessRepository, authRepository, userService, dbPool, config.Validate)
@@ -79,46 +79,46 @@ func main() {
 	// Candidate Controller
 	candidateController := controller.NewCandidateController(candidateService)
 
-	router := httprouter.New()
+	// router := httprouter.New()
 
 	// User Path
-	router.POST("/api/users", middleware.AdminMiddleware(userController.Create, authService))
-	router.GET("/api/users", middleware.AdminMiddleware(userController.GetAll, authService))
-	// router.PATCH("/api/users/current", middleware.UserMiddleware(userController.UpdateCurrent, authService))
-	router.GET("/api/users/current", middleware.UserMiddleware(userController.GetCurrent, authService))
-	router.PATCH("/api/users/:userId", middleware.AdminMiddleware(userController.UpdateById, authService))
-	router.DELETE("/api/users/:userId", middleware.AdminMiddleware(userController.DeleteById, authService))
-	router.POST("/api/users/bulk", middleware.AdminMiddleware(userController.BulkCreate, authService))
-	router.POST("/api/users/generate-passwords", middleware.AdminMiddleware(userController.GeneratePassword, authService))
+	r.Post("/api/v1/users", middleware.AdminMiddleware(userController.Create, authService))
+	r.Get("/api/v1/users", middleware.AdminMiddleware(userController.GetAll, authService))
+	// r.PATCH("/api/v1/users/current", middleware.UserMiddleware(userController.UpdateCurrent, authService))
+	r.Get("/api/v1/users/current", middleware.UserMiddleware(userController.GetCurrent, authService))
+	r.Patch("/api/v1/users/{userId}", middleware.AdminMiddleware(userController.UpdateById, authService))
+	r.Delete("/api/v1/users/{userId}", middleware.AdminMiddleware(userController.DeleteById, authService))
+	r.Post("/api/v1/users/bulk", middleware.AdminMiddleware(userController.BulkCreate, authService))
+	r.Post("/api/v1/users/generate-passwords", middleware.AdminMiddleware(userController.GeneratePassword, authService))
 
 	// Auth Path
-	router.POST("/api/auth/login", authController.Login)
-	router.POST("/api/auth/logout", middleware.UserMiddleware(authController.Logout, authService))
+	r.Post("/api/v1/auth/login", authController.Login)
+	r.Post("/api/v1/auth/logout", middleware.UserMiddleware(authController.Logout, authService))
 
 	// Upload Path
-	router.GET("/api/upload/candidates/presigned-url", middleware.AdminMiddleware(uploadController.GetPresignedUrl, authService))
+	r.Get("/api/v1/upload/candidates/presigned-url", middleware.AdminMiddleware(uploadController.GetPresignedUrl, authService))
 
 	// Download Path
-	router.GET("/api/download/logs/vote", middleware.AdminMiddleware(downloadController.GetPresignedUrl, authService))
+	r.Get("/api/v1/download/logs/vote", middleware.AdminMiddleware(downloadController.GetPresignedUrl, authService))
 
 	// Candidate Path
-	router.POST("/api/candidates", middleware.AdminMiddleware(candidateController.Create, authService))
-	router.GET("/api/candidates", middleware.UserMiddleware(candidateController.GetCandidates, authService))
-	router.GET("/api/candidates/:candidateId", middleware.AdminMiddleware(candidateController.GetCandidateById, authService))
-	router.PATCH("/api/candidates/:candidateId", middleware.AdminMiddleware(candidateController.UpdateCandidateById, authService))
-	router.DELETE("/api/candidates/:candidateId", middleware.AdminMiddleware(candidateController.DeleteCandidateById, authService))
+	r.Post("/api/v1/candidates", middleware.AdminMiddleware(candidateController.Create, authService))
+	r.Get("/api/v1/candidates", middleware.UserMiddleware(candidateController.GetCandidates, authService))
+	r.Get("/api/v1/candidates/{candidateId}", middleware.AdminMiddleware(candidateController.GetCandidateById, authService))
+	r.Patch("/api/v1/candidates/{candidateId}", middleware.AdminMiddleware(candidateController.UpdateCandidateById, authService))
+	r.Delete("/api/v1/candidates/{candidateId}", middleware.AdminMiddleware(candidateController.DeleteCandidateById, authService))
 
 	// Vote Path
-	router.POST("/api/votes", middleware.UserMiddleware(voteController.Save, authService))
-	router.GET("/api/votes/:candidateId", middleware.AdminMiddleware(voteController.GetTotalVotesByCandidateId, authService))
-	router.GET("/ws/votes", middleware.AdminMiddleware(voteController.VotesLiveResult, authService))
-	router.GET("/api/user/vote-status", middleware.UserMiddleware(voteController.CheckIfUserHasVoted, authService))
+	r.Post("/api/v1/votes", middleware.UserMiddleware(voteController.Save, authService))
+	r.Get("/api/v1/votes/{candidateId}", middleware.AdminMiddleware(voteController.GetTotalVotesByCandidateId, authService))
+	r.Get("/ws/votes", middleware.AdminMiddleware(voteController.VotesLiveResult, authService))
+	r.Get("/api/v1/user/vote-status", middleware.UserMiddleware(voteController.CheckIfUserHasVoted, authService))
 
-	go voteController.ListenToDB(context.Background())
+	// go voteController.ListenToDB(context.Background())
 
 	server := http.Server{
 		Addr:    ":" + strconv.Itoa(cfg.ServerPort),
-		Handler: middleware.CORSMiddleware(middleware.LoggingMiddleware(router)),
+		Handler: middleware.CORSMiddleware(middleware.LoggingMiddleware(r)),
 	}
 
 	// Server goroutine

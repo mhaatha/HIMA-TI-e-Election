@@ -2,17 +2,15 @@ package controller
 
 import (
 	"net/http"
-
-	"github.com/julienschmidt/httprouter"
 )
 
 type UserController interface {
-	Create(w http.ResponseWriter, r *http.Request, params httprouter.Params)
-	UpdateCurrent(w http.ResponseWriter, r *http.Request, params httprouter.Params)
-	GetCurrent(w http.ResponseWriter, r *http.Request, params httprouter.Params)
-	GetAll(w http.ResponseWriter, r *http.Request, params httprouter.Params)
-	UpdateById(w http.ResponseWriter, r *http.Request, params httprouter.Params)
-	DeleteById(w http.ResponseWriter, r *http.Request, params httprouter.Params)
-	BulkCreate(w http.ResponseWriter, r *http.Request, params httprouter.Params)
-	GeneratePassword(w http.ResponseWriter, r *http.Request, params httprouter.Params)
+	Create(w http.ResponseWriter, r *http.Request)
+	UpdateCurrent(w http.ResponseWriter, r *http.Request)
+	GetCurrent(w http.ResponseWriter, r *http.Request)
+	GetAll(w http.ResponseWriter, r *http.Request)
+	UpdateById(w http.ResponseWriter, r *http.Request)
+	DeleteById(w http.ResponseWriter, r *http.Request)
+	BulkCreate(w http.ResponseWriter, r *http.Request)
+	GeneratePassword(w http.ResponseWriter, r *http.Request)
 }
